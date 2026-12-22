@@ -3,7 +3,8 @@
 Written 2026-12-22. Covers the investigation of 2026-12-19 (v7 snapshot and v8
 syscall trace, both on build 38-e297c6c). Nothing here says
 which app is affected or what kind of app it is. It is `<APP>` everywhere,
-including in any later notes, logs or commits.
+including in any later notes, logs or commits. The real name is kept only on the
+test phone, in `/sdcard/Download/appname.txt`: read `<APP>` from there.
 
 ## The bug
 
