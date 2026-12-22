@@ -4,7 +4,8 @@ name: Build
 # Runs on the maintainer's own Windows runner (label "akarzygisk"), with the tools kept in
 # BUILD_CACHE instead of being downloaded on every run. Pull requests stay on GitHub-hosted
 # runners: this repo is public, and a pull request must not run its code on that PC.
-# Docs-only pushes do not build.
+# Logs of runs on that PC are deleted once the run ends (clean-logs.yml); the Gradle output is
+# kept on the PC instead, in BUILD_CACHE/logs. Docs-only pushes do not build.
 
 on:
   push:
@@ -72,7 +73,7 @@ jobs:
           for f in "$ndk/source.properties" "$cache/android-sdk/platforms/android-36/android.jar" \
                    "$cache/android-sdk/build-tools/36.0.0" "$cache/android-sdk/cmake/3.22.1/bin/cmake.exe" \
                    "$rust/cargo.exe" "$cache/cargo/bin/cargo-ndk.exe" "${jdk}bin/java.exe"; do
-            [ -e "$f" ] || { echo "::error::Missing build tool: $f. Run setup-akar-build-tools.ps1 on the runner PC, then start this run again."; exit 1; }
+            [ -e "$f" ] || { echo "::error::Missing build tool: $(basename "$f"). Run setup-akar-build-tools.ps1 on the runner PC, then start this run again."; exit 1; }
           done
           mkdir -p "$cache/gradle"
           {
@@ -127,7 +128,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build release and debug
-        run: ./gradlew zipRelease zipDebug
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" != "self-hosted" ]; then
+            ./gradlew zipRelease zipDebug
+            exit
+          fi
+          # Annotations outlive the deleted log, so only the file name is printed.
+          logs="$(cygpath -u "$BUILD_CACHE")/logs"
+          log="akz-build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log"
+          mkdir -p "$logs"
+          rc=0
+          ./gradlew zipRelease zipDebug --console=plain >"$logs/$log" 2>&1 || rc=$?
+          [ "$rc" = 0 ] || { echo "::error::Gradle failed. The full log is on the runner PC: $log"; exit "$rc"; }
+          echo "Gradle finished. Log on the runner PC: $log"
 
       - name: Collect zips
         id: zips
@@ -139,6 +152,16 @@ jobs:
           echo "release=$rel" >> "$GITHUB_OUTPUT"
           echo "debug=$dbg" >> "$GITHUB_OUTPUT"
           ls -la out/
+
+      - name: Check the zips for details of this PC (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          : "${COMPUTERNAME:?}" "${USERNAME:?}"
+          for z in out/*.zip; do
+            unzip -tq "$z" >/dev/null
+            n="$(unzip -p "$z" | grep -aciF -e "$COMPUTERNAME" -e "Users\\$USERNAME" -e "Users/$USERNAME" || true)"
+            [ "$n" = 0 ] || { echo "::error::$(basename "$z") contains the name of the runner PC or its user. Nothing was published."; exit 1; }
+          done
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
