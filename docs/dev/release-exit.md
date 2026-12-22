@@ -142,6 +142,24 @@ Leading suspects to test, none confirmed:
   was empty (logcat had four denials); the app-zygote's `Name:` line keeps the
   tail of the package name.
 
+## Retest 2026-12-23
+
+Repeated on the test phone with one Zygisk setup at a time and a reboot in between:
+
+| Setup | `<APP>` |
+|---|---|
+| Release build, no other Zygisk module | dies |
+| Debug build, no other Zygisk module | runs |
+| No Zygisk at all | runs |
+
+- Other Zygisk modules are not needed for the exit. That clears the first suspect
+  above (the persistent LSPosed companion), so next step 2 below can be skipped.
+- Same exception as before.
+- The syscalls recorded were the same on both builds, and the app's maps showed no
+  Akar mapping on either.
+- What the protector reacts to is still unknown.
+- The raw output of this retest was not saved, only these results.
+
 ## Next steps
 
 1. **v9 capture** (versioned script, output in `/sdcard/Download`):
