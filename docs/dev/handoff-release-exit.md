@@ -9,7 +9,9 @@ test phone, in `/sdcard/Download/appname.txt`: read `<APP>` from there.
 ## The bug
 
 - Device: Android 16 / arm64, KernelSU + SUSFS, HyperOS 3.
-- `<APP>` is on the denylist, so nothing is injected into it.
+- `<APP>` is on the denylist. The loader still runs in it: the denylist
+  only decides about unmounting, and every Zygisk module is loaded, called and unloaded again
+  before the app starts (`run_modules_pre` in `hook.cpp` has no denylist check).
 - RELEASE module builds: the app dies about 0.3 s after start.
 - DEBUG module build of the same commit: the app runs normally.
 - How it dies: the exception is thrown inside the app's own
@@ -160,7 +162,39 @@ Repeated on the test phone with one Zygisk setup at a time and a reboot in betwe
 - What the protector reacts to is still unknown.
 - The raw output of this retest was not saved, only these results.
 
+## Swap test 2026-12-23: the release loader is the cause
+
+Build 38 with single files swapped between the release and debug zips, a reboot before each
+change, three launches each, all other modules left on. The script checks the checksum of the
+running files before it launches anything.
+
+| `libzygisk.so` | `zygiskd` | `zygisk-ptrace` | `<APP>` |
+|---|---|---|---|
+| release | release | release | dies 3 of 3 (and 3 of 3 in a first run) |
+| debug | release | release | runs 3 of 3 |
+| release | debug | debug | dies 3 of 3 |
+| debug | debug | debug | runs 3 of 3, before and after the other rows |
+
+- The result follows `libzygisk.so` alone. The daemon and the ptracer are cleared.
+- On the row with the debug loader and the release daemon the app runs while the LSPosed
+  companion is up since boot, which clears that suspect a second time.
+- The release and debug loaders are built from the same source. They differ in logging
+  (`NDEBUG` removes it) and in compiler flags (`releaseFlags` in `loader/build.gradle.kts`).
+  Which of the two matters is not known yet.
+- "The protector runs too early on release" is weaker now: without any Zygisk nothing slows
+  the start down either, and the app runs. Not tested on its own.
+- Raw output: `/sdcard/Download/akar-swap-v3-<LDP>.txt` (L loader, D daemon, P ptracer; R
+  release, D debug) and `akar-swap-v3.sh`. In `akar-swap-v1-DDD.txt` the third launch says
+  "not started": that was a fault in the v1 script, the app was running.
+
 ## Next steps
+
+Do this first, then step 1 only if it is still needed. Steps 2 and 3 are done.
+
+- **Loader variants**: build two loaders on a test branch, (a) release flags with logging
+  on, (b) debug flags with logging off, and test each the same way. If (a) runs and (b)
+  dies, logging is the difference. The other way round, it is a compiler flag; then halve
+  the flag list.
 
 1. **v9 capture** (versioned script, output in `/sdcard/Download`):
    - lossless trace: accept the rounded buffer size, bigger buffer, narrow
@@ -190,5 +224,7 @@ Test runs no longer need scripts copied by hand.
 
 ## Not in this repo
 
-Build commits 38-e297c6c, 48dfc83, 87fb404 and ef43aa8 are not on `main`
-here (latest is 7b7aa58), so their code differences could not be read.
+Build commits 48dfc83, 87fb404 and ef43aa8 are not on any branch here, so their code
+could not be read. Build 38 (e297c6c) is the tip of branch `zn-api`; `main` has the module
+code of build 34 (6b3c323), without the ZN runtime. There is no record of a test
+of `<APP>` on a build of `main` (41-e362c5a).
