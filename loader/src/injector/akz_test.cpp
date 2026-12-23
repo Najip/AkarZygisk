@@ -16,6 +16,14 @@
 //            method variant that does not exist, and pieces of the method signatures stay in
 //            stack memory that zygote's later frames only partly overwrite, so every app
 //            inherits them. A log call at that point happens to write over the same memory.
+//   akz-r    no log lines, but zero the argument and scratch registers once the JNI hooks are
+//            installed (after_jni_hook). The last long string routine of the hook step leaves a
+//            piece of a method signature in a SIMD register. Zygote's very next variadic call,
+//            CallStaticVoidMethod for ZygoteInit.main, stores q0-q7 and x1-x7 in its register
+//            save area, a frame that never returns, so every app inherits that piece in its
+//            main stack. The registers as they were on entry are kept for the proof line.
+//   akz-zj   of the zygote lines only those of the JNI hook step ("strdup", "replaced")
+//   akz-zf   of the zygote lines only the others (managed forks)
 // Files, not properties: an existence check leaves nothing behind in zygote.
 //
 // Launch switch, the debug.akz.var property, read in zygote before each fork. The child only
@@ -53,7 +61,8 @@ extern "C" int __real___android_log_vprint(int prio, const char *tag, const char
 
 namespace {
     enum Phase { ENTRY_FIRST, ENTRY_REST, ZYGOTE, SERVER, CHILD };
-    enum { BOOT_E1 = 1, BOOT_E2 = 2, BOOT_Z = 4, BOOT_S = 8, BOOT_K = 16 };
+    enum { BOOT_E1 = 1, BOOT_E2 = 2, BOOT_Z = 4, BOOT_S = 8, BOOT_K = 16, BOOT_R = 32,
+           BOOT_ZJ = 64, BOOT_ZF = 128 };
 
     Phase phase = ENTRY_FIRST;
     int boot = 0;
@@ -61,8 +70,11 @@ namespace {
     bool want_proof = false;
     // lines that reached logd in zygote, by phase; a child inherits the counts for its proof line
     int n_e1 = 0, n_e2 = 0, n_z = 0, n_late = 0;
+    // how often the registers were zeroed after the JNI hooks (akz-r)
+    int n_r = 0;
 
     uint8_t regs_at_fork[32 * 16];
+    uint8_t regs_after_hooks[32 * 16];
 
     // Copy q0..q31 to buf. Must run before anything else in the fork hook touches them.
     [[gnu::noinline]] void save_regs(uint8_t *buf) {
@@ -101,6 +113,30 @@ namespace {
 #endif
     }
 
+    // Zero what a variadic callee stores in its register save area (q0-q7, x1-x7) and every
+    // other register a function may change (x8-x17, v16-v31). x18 is the platform register and
+    // stays. Nothing of the loader may run string routines between this and the return to zygote.
+    [[gnu::noinline]] void clear_arg_regs() {
+#ifdef __aarch64__
+        __asm__ volatile(
+            "movi v0.16b, #0\n"  "movi v1.16b, #0\n"  "movi v2.16b, #0\n"  "movi v3.16b, #0\n"
+            "movi v4.16b, #0\n"  "movi v5.16b, #0\n"  "movi v6.16b, #0\n"  "movi v7.16b, #0\n"
+            "movi v16.16b, #0\n" "movi v17.16b, #0\n" "movi v18.16b, #0\n" "movi v19.16b, #0\n"
+            "movi v20.16b, #0\n" "movi v21.16b, #0\n" "movi v22.16b, #0\n" "movi v23.16b, #0\n"
+            "movi v24.16b, #0\n" "movi v25.16b, #0\n" "movi v26.16b, #0\n" "movi v27.16b, #0\n"
+            "movi v28.16b, #0\n" "movi v29.16b, #0\n" "movi v30.16b, #0\n" "movi v31.16b, #0\n"
+            "mov x1, xzr\n"  "mov x2, xzr\n"  "mov x3, xzr\n"  "mov x4, xzr\n"  "mov x5, xzr\n"
+            "mov x6, xzr\n"  "mov x7, xzr\n"  "mov x8, xzr\n"  "mov x9, xzr\n"  "mov x10, xzr\n"
+            "mov x11, xzr\n" "mov x12, xzr\n" "mov x13, xzr\n" "mov x14, xzr\n" "mov x15, xzr\n"
+            "mov x16, xzr\n" "mov x17, xzr\n"
+            : : : "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13",
+                  "x14", "x15", "x16", "x17",
+                  "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7",
+                  "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23",
+                  "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
+#endif
+    }
+
     // Zero the stack below the caller. The frame of this function is that memory.
     [[gnu::noinline]] void scrub_stack() {
         char dead[128 * 1024];
@@ -113,11 +149,18 @@ namespace {
         return __system_property_get(name, value) > 0 ? atoi(value) : 0;
     }
 
-    bool pass() {
+    // Is this zygote line one of the JNI hook step?
+    bool jni_line(const char *fmt) {
+        return fmt != nullptr && (strncmp(fmt, "strdup", 6) == 0 || strncmp(fmt, "replaced", 8) == 0);
+    }
+
+    bool pass(const char *fmt) {
         switch (phase) {
             case ENTRY_FIRST: if (boot & BOOT_E1) { n_e1++; return true; } return false;
             case ENTRY_REST:  if (boot & BOOT_E2) { n_e2++; return true; } return false;
-            case ZYGOTE:      if (boot & BOOT_Z) { n_z++; return true; } return false;
+            case ZYGOTE:
+                if ((boot & BOOT_Z) || (boot & (jni_line(fmt) ? BOOT_ZJ : BOOT_ZF))) { n_z++; return true; }
+                return false;
             case SERVER:      return boot & BOOT_S;
             case CHILD:       return mode == 1 || mode == 3;
         }
@@ -133,11 +176,11 @@ namespace {
 }
 
 extern "C" int __wrap___android_log_vprint(int prio, const char *tag, const char *fmt, va_list ap) {
-    return pass() ? __real___android_log_vprint(prio, tag, fmt, ap) : 0;
+    return pass(fmt) ? __real___android_log_vprint(prio, tag, fmt, ap) : 0;
 }
 
 extern "C" int __wrap___android_log_print(int prio, const char *tag, const char *fmt, ...) {
-    if (!pass()) return 0;
+    if (!pass(fmt)) return 0;
     va_list ap;
     va_start(ap, fmt);
     int res = __real___android_log_vprint(prio, tag, fmt, ap);
@@ -152,6 +195,9 @@ namespace akz {
         if (access("/data/adb/akar-zygisk/akz-z", F_OK) == 0) boot |= BOOT_Z;
         if (access("/data/adb/akar-zygisk/akz-s", F_OK) == 0) boot |= BOOT_S;
         if (access("/data/adb/akar-zygisk/akz-k", F_OK) == 0) boot |= BOOT_K;
+        if (access("/data/adb/akar-zygisk/akz-r", F_OK) == 0) boot |= BOOT_R;
+        if (access("/data/adb/akar-zygisk/akz-zj", F_OK) == 0) boot |= BOOT_ZJ;
+        if (access("/data/adb/akar-zygisk/akz-zf", F_OK) == 0) boot |= BOOT_ZF;
     }
 
     void entry_rest() {
@@ -163,7 +209,14 @@ namespace akz {
     }
 
     void after_jni_hook() {
-        if (phase == ZYGOTE && (boot & BOOT_K)) scrub_stack();
+        if (phase != ZYGOTE) return;
+        save_regs(regs_after_hooks);
+        if (boot & BOOT_K) scrub_stack();
+        // last, so that nothing of the loader runs between the zeroing and the return to zygote
+        if (boot & BOOT_R) {
+            n_r++;
+            clear_arg_regs();
+        }
     }
 
     void pick() {
@@ -209,29 +262,38 @@ namespace akz {
         phase = SERVER;
     }
 
+    // registers that hold 6 or more text bytes in a row, as " v7=[sixteen bytes]"
+    static int text_regs(const uint8_t *regs, char *out, size_t size) {
+        size_t len = 0;
+        int listed = 0;
+        for (int r = 0; r < 32; r++) {
+            const uint8_t *q = regs + r * 16;
+            int run = 0, best = 0;
+            for (int i = 0; i < 16; i++) {
+                run = (q[i] >= 0x20 && q[i] < 0x7f) ? run + 1 : 0;
+                if (run > best) best = run;
+            }
+            if (best < 6 || len + 32 > size) continue;
+            len += snprintf(out + len, size - len, " v%d=[", r);
+            for (int i = 0; i < 16; i++) out[len++] = (q[i] >= 0x20 && q[i] < 0x7f) ? (char) q[i] : '.';
+            out[len++] = ']';
+            listed++;
+        }
+        out[len] = 0;
+        return listed;
+    }
+
     void proof() {
         if (phase == CHILD && want_proof) {
-            say(ANDROID_LOG_INFO, "zygisk-akz", "akz boot=%d e1=%d e2=%d z=%d late=%d mode=%d",
-                boot, n_e1, n_e2, n_z, n_late, mode);
-            // registers of zygote's main thread at fork that hold 6 or more text bytes in a row
+            say(ANDROID_LOG_INFO, "zygisk-akz", "akz boot=%d e1=%d e2=%d z=%d late=%d mode=%d r=%d",
+                boot, n_e1, n_e2, n_z, n_late, mode, n_r);
             char out[900];
-            size_t len = 0;
-            int listed = 0;
-            for (int r = 0; r < 32; r++) {
-                const uint8_t *q = regs_at_fork + r * 16;
-                int run = 0, best = 0;
-                for (int i = 0; i < 16; i++) {
-                    run = (q[i] >= 0x20 && q[i] < 0x7f) ? run + 1 : 0;
-                    if (run > best) best = run;
-                }
-                if (best < 6 || len > sizeof(out) - 32) continue;
-                len += snprintf(out + len, sizeof(out) - len, " v%d=[", r);
-                for (int i = 0; i < 16; i++) out[len++] = (q[i] >= 0x20 && q[i] < 0x7f) ? (char) q[i] : '.';
-                out[len++] = ']';
-                listed++;
-            }
-            out[len] = 0;
+            // zygote's main thread when it entered the fork hook
+            int listed = text_regs(regs_at_fork, out, sizeof(out));
             say(ANDROID_LOG_INFO, "zygisk-akz", "akz regs with text at fork: %d%s", listed, out);
+            // zygote's main thread right after the JNI hooks were installed, before any zeroing
+            listed = text_regs(regs_after_hooks, out, sizeof(out));
+            say(ANDROID_LOG_INFO, "zygisk-akz", "akz regs with text after hooks: %d%s", listed, out);
         }
     }
 }
