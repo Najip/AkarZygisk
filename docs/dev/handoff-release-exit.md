@@ -180,21 +180,47 @@ running files before it launches anything.
   companion is up since boot, which clears that suspect a second time.
 - The release and debug loaders are built from the same source. They differ in logging
   (`NDEBUG` removes it) and in compiler flags (`releaseFlags` in `loader/build.gradle.kts`).
-  Which of the two matters is not known yet.
+  Which of the two matters was settled next, see "Loader variants".
 - "The protector runs too early on release" is weaker now: without any Zygisk nothing slows
   the start down either, and the app runs. Not tested on its own.
 - Raw output: `/sdcard/Download/akar-swap-v3-<LDP>.txt` (L loader, D daemon, P ptracer; R
   release, D debug) and `akar-swap-v3.sh`. In `akar-swap-v1-DDD.txt` the third launch says
   "not started": that was a fault in the v1 script, the app was running.
 
+## Loader variants 2026-12-23: logging is the difference
+
+Two loaders built on branch `loader-variants` (95682a8, from build 38; not for merging). Its
+`loader/src/CMakeLists.txt` adds `-UNDEBUG` to the release build and `-DNDEBUG` to the debug
+build. Only the loader was swapped; daemon and ptracer were debug 38. A reboot before each.
+
+| Loader | Compiler flags | Logging | `<APP>` |
+|---|---|---|---|
+| A (release zip of the branch) | release | on | runs 3 of 3 |
+| B (debug zip of the branch) | debug | off | dies 3 of 3 |
+
+- `NDEBUG` decides. The compiler flags, `-Oz` included, do not.
+- The strings in the two loaders match the labels: A has the log messages, B does not.
+- What `NDEBUG` changes in the loader: `include/logging.h` (LOGD/LOGV gone, the rest under
+  `if (false)`), LOGD/LOGV in `remoteloader/logging.h`, one `PLOGE` in `unmount.cpp`, and
+  LOGD/LOGV in LSPlt. There is no plain `assert()`, and no log argument in the injector,
+  common or remoteloader code has a side effect. So the cause is what the log calls
+  themselves do in the process. Candidates, none tested: the logd socket liblog opens, the
+  fd numbers that shift with it (see "Differences between builds"), or the time spent.
+- Release logging was switched off in 7d71949 (build 33) to stop crashes after build 26. The
+  next commit found LTO miscompiling the loader, so the silencing may not have been needed.
+- Raw output: `/sdcard/Download/akar-swap-v4-<LDP>.txt` (L is A or B) and `akar-swap-v4.sh`.
+  The phone is back on the original debug 38, checked by checksum of the running files.
+
 ## Next steps
 
 Do this first, then step 1 only if it is still needed. Steps 2 and 3 are done.
 
-- **Loader variants**: build two loaders on a test branch, (a) release flags with logging
-  on, (b) debug flags with logging off, and test each the same way. If (a) runs and (b)
-  dies, logging is the difference. The other way round, it is a compiler flag; then halve
-  the flag list.
+- **Runtime switches**: one test build of the release loader whose child picks its log
+  behaviour from a property read before specialization, so one reboot covers every case:
+  (0) silent, expected to die; (1) all log lines, expected to run; (2) silent except one
+  log call, which opens the logd socket; (3) silent with `/dev/null` held on the low fd;
+  (4) silent with a delay as long as the logging takes. If (1) also dies, the logging that
+  matters is the one in zygote.
 
 1. **v9 capture** (versioned script, output in `/sdcard/Download`):
    - lossless trace: accept the rounded buffer size, bigger buffer, narrow
