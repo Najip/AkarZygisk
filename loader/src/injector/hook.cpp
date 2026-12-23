@@ -26,6 +26,7 @@
 #include "anon_mem.hpp"
 #include <sys/system_properties.h>
 #include "akar_cso.h"
+#include "registers.hpp"
 
 using namespace std;
 
@@ -215,6 +216,9 @@ DCL_HOOK_FUNC(char *, strdup, const char *s) {
     if (s == "com.android.internal.os.ZygoteInit"sv) {
         LOGV("strdup %s\n", s);
         initialize_jni_hook();
+        // Last thing before zygote's own code runs again: the hook step leaves pieces of the
+        // method signatures in the registers, and zygote would carry them into every app.
+        clear_scratch_registers();
     }
     return old_strdup(s);
 }
