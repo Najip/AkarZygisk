@@ -1,0 +1,41 @@
+#!/sbin/sh
+# AkarZygisk rescue zip -- v1. Flash it in a custom recovery (TWRP: Install, or Advanced > ADB
+# Sideload) when the phone does not boot after a test of AkarZygisk.
+# What it changes on the phone: creates /data/adb/modules/akar-zygisk/disable, so that KernelSU
+# skips the module on the next boot (the phone then boots without any Zygisk), and removes the
+# boot switches of the test loader (/data/adb/akar-zygisk/akz-*). Nothing else.
+# Safe to flash twice. With DRY=1 in the environment it only reports.
+# Undo, from the booted phone as root:  rm /data/adb/modules/akar-zygisk/disable  and reboot.
+OUTFD=/proc/self/fd/$2
+ui_print() { echo "ui_print $1" >> "$OUTFD"; echo "ui_print" >> "$OUTFD"; }
+M=/data/adb/modules/akar-zygisk
+C=/data/adb/akar-zygisk
+
+ui_print "AkarZygisk rescue v1"
+[ -d /data/adb ] || mount /data 2>/dev/null
+if [ ! -d /data/adb/modules ]; then
+  ui_print "! /data/adb/modules is not there. Nothing changed."
+  ui_print "! Data is not mounted or not decrypted: unlock it in the recovery, then flash again."
+  exit 1
+fi
+if [ ! -d "$M" ]; then
+  ui_print "! $M is not there: AkarZygisk is not installed. Nothing changed."
+  exit 1
+fi
+
+n=0
+for f in "$C"/akz-*; do [ -e "$f" ] && n=$((n+1)); done
+ui_print "- loader in the module: $(sha256sum "$M/lib64/libzygisk.so" 2>/dev/null | cut -c1-16)"
+ui_print "- already disabled: $([ -e "$M/disable" ] && echo yes || echo no), test switch files: $n"
+if [ -n "$DRY" ]; then
+  ui_print "Dry run: would create $M/disable and remove $n test switch file(s)."
+  exit 0
+fi
+
+: > "$M/disable" || { ui_print "! could not write $M/disable. Nothing changed."; exit 1; }
+ui_print "- AkarZygisk is disabled for the next boot"
+for f in "$C"/akz-*; do [ -e "$f" ] && rm -f "$f"; done
+ui_print "- removed $n test switch file(s)"
+sync
+ui_print "Done. Reboot to system. To undo: delete $M/disable as root, then reboot."
+exit 0
