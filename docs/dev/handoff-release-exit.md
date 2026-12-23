@@ -1,7 +1,7 @@
 # Denylisted app exits on release builds only
 
-Started 2026-12-22. The cause was found on 2026-12-23 and the fix passed on the phone as a
-release build the same day. The fix is on a branch, not on `main` or `zn-api` yet.
+Started 2026-12-22. The cause was found on 2026-12-23, the fix passed on the phone as a
+release build the same day and is on `zn-api` and `main`. What is left is the other detectors.
 
 Rules for everything written about this bug, in this file, in logs, scripts and commits:
 
@@ -13,7 +13,7 @@ Rules for everything written about this bug, in this file, in logs, scripts and 
   `<APP>` with its uid, and one line with its version. Do not copy them, or lines from them,
   into a repo. `docs/dev/release-exit/results-summary.txt` holds the result lines only.
 
-## State on 2026-12-23, 12:20: cause found, fix tested, not merged
+## State on 2026-12-23, 12:45: cause found, fix tested and merged
 
 The cause: the JNI hook step of the loader leaves sixteen bytes of a method signature,
 `ring;Z[Ljava/lan`, in SIMD register v7 of zygote's main thread. Zygote carries them into the
@@ -25,6 +25,11 @@ The fix: `clear_scratch_registers()` at the end of the `strdup` hook, right afte
 hooks are installed (branch `fix/jni-hook-registers`, 649ab5b). As a whole release build
 (loader, daemon and ptracer) it keeps `<APP>` alive 6 of 6, the piece is gone from the stack,
 no loader line showed up in logcat during the launches, and Duck Detector says Clean.
+
+The same commit is on `zn-api` (1cd4f3c) and on `main` (98c8fb1, with a changelog line in
+80fbb4b). The push to `main` built and published Canary 52-80fbb4b, as the owner agreed.
+Only the build of the fix branch has run on the phone; the Canary and a build of `zn-api`
+have not.
 
 What is certain (the numbers are rows of the table below):
 
@@ -48,11 +53,11 @@ What is certain (the numbers are rows of the table below):
 
 Not done:
 
-- The fix is not on `zn-api` and not on `main`. A push to `main` publishes Canary: the
-  owner's decision.
+- The Canary of `main` (52-80fbb4b) has not run on the phone. `main` has the module code of
+  build 34, and there is no record of `<APP>` on any build of `main`.
 - What the other detectors say is recorded under "Detectors on the fix build". Making Zygisk
   Detector, Hunter and the rest green is the next piece of work, with Zygisk Next and ReZygisk
-  as the benchmark, which are clean in them.
+  as the benchmark, which are clean in them. The plan is in "Where to continue".
 
 The test phone, 2026-12-23 12:16: it runs the original debug 38 again (checksums of the
 running files) and `/data/adb` holds nothing of the tests. See the end of "Where to continue"
@@ -131,27 +136,58 @@ Needed to read the tests. Seen in the logs of variant A and the test builds:
 
 ## Where to continue
 
-1. **Bring the fix to `zn-api` and `main`.** Cherry-pick 649ab5b (three files in
-   `loader/src/injector`). `main` has the code of build 34; its `strdup` hook is the same. A
-   push to `main` builds and publishes Canary, so ask the owner first.
-2. **The other detectors**, with Zygisk Next and ReZygisk as the benchmark. State on the fix
-   build is in "Detectors on the fix build". Known so far:
-   - Zygisk Detector prints the zygote pid: the `ptrace_message` left by the injection. The
-     older notes on branch `handoff` (`docs/dev/handoff.md`, "OPEN PROBLEM") describe the
-     method and what was tried; ReZygisk fixes it (70697be, 9810eb3, d856648 there).
-   - Hunter stops itself: after about 20 s its main process is in state T, with a zombie child
-     named `hunter_check_ha...`. That is what a child that attaches to its parent with ptrace
-     and dies before detaching leaves behind. Compare with debug 38 and with a boot without
-     Zygisk before deciding that Akar is the reason.
-   - Native Detector reports `/sdcard/TWRP`, a folder a recovery made. Not a Zygisk matter.
-   - Chunqiu 4.6.3 covers its result with an update dialog that cannot be closed.
-3. Optional, one boot without any Zygisk: `akar-zstack-v2.sh`, to see what a clean phone has at
-   the place of the piece. `/String;` is expected there, since it is there with and without
-   log lines.
+The owner wants every detector installed on the phone green: Duck Detector, Luna, Native
+Detector, Zygisk Detector, Hunter and Chunqiu Native Check. Duck Detector and Luna are (read
+on the fix build), and Native Detector is since BRENE hides `/sdcard/TWRP` (read on debug 38).
+The plan for the rest, proposed on 2026-12-23. The owner asked for it to be written and has
+not gone through it yet; nothing of it is done:
+
+1. **Measure first**, without a reboot and without touching the module. Record the system
+   calls of Zygisk Detector 1.7 once (the ftrace script of 2026-12-19, `akar-syscalls-v8.sh`,
+   pointed at it) to see which call gives it the zygote pid, and do the same for the
+   `hunter_check_ha...` child of Hunter on a release build. The older notes on branch
+   `handoff` (`docs/dev/handoff.md`, "OPEN PROBLEM") take a stale `ptrace_message` for
+   granted; on a 6.1 kernel every ptrace stop should reset that value, so check before
+   building on it.
+2. **Compare with ReZygisk** at the points the measurement names. Its ptracer seizes zygote
+   with `PTRACE_O_EXITKILL | PTRACE_O_TRACESECCOMP`, goes through one syscall stop before it
+   detaches, and asks for a seccomp event only when the message is stale and seccomp filters
+   cannot be seen (commits 70697be, 9810eb3, d856648 there). Akar's `trace_zygote` seizes with
+   `PTRACE_O_EXITKILL` only; the monitor seizes init with `PTRACE_O_TRACEFORK` and sets
+   `PTRACE_O_TRACEEXEC` on the child that becomes zygote.
+3. **One change per test build**, on a test branch, started by hand. Only the ptracer and the
+   daemon are swapped into the installed module (`akar-swap-v11.sh`, `set DTT`).
+4. **A way back before every round**, because a wrong ptracer can stop the phone from booting:
+   - a guard on the phone, to be written with the first test build: a script that runs at
+     post-fs-data, waits three minutes for `sys.boot_completed`, and otherwise puts the backup
+     back and reboots;
+   - the rescue zip, `docs/dev/rescue/akar-zygisk-rescue-v1.zip` (source: `update-binary`
+     next to it), also on the phone as `/sdcard/Download/akar-zygisk-rescue-v1.zip`. Flashed
+     in a custom recovery it creates the module's `disable` file and removes the test switch
+     files. Dry-run on the booted phone only, never flashed in a recovery;
+   - do not use adb for any of this: the owner wants the phone reached through AkarLink.
+5. **Passed when**, on one release build: Zygisk Detector is green, Hunter finishes without
+   stopping, Duck Detector, Luna and Native Detector stay as they are, and `<APP>` runs.
+6. Then `zn-api` and `main`.
+
+Known about the detectors that are not green:
+
+- Zygisk Detector prints the zygote pid on debug 38 and on the fix build.
+- Hunter stops itself on the fix build: after about 20 s its main process is in state T, with
+  a zombie child named `hunter_check_ha...`. That is what a child that attaches to its parent
+  with ptrace and dies before detaching leaves behind. On debug 38 it finishes and reports one
+  high risk; which item that is was not looked up.
+- Chunqiu Native Check 4.6.9 (updated from 4.6.3 on 2026-12-23, from the developer's Telegram
+  channel) reports three anomalies on debug 38: bootloader unlock, abnormal boot state, and
+  app list hiding is active (3). None of them names Zygisk. Not read on a release build.
+
+Optional, one boot without any Zygisk: `akar-zstack-v2.sh`, to see what a clean phone has at
+the place of the piece. `/String;` is expected there, since it is there with and without log
+lines.
 
 Left on the phone on purpose, delete when the work on this bug is closed:
-`/sdcard/Download/akarzygisk-zips` (the build 45 and the fix build release zips) and the result
-files named in "Test tools". `/data/adb` holds nothing of the tests.
+`/sdcard/Download/akarzygisk-zips` (the build 45 and the fix build release zips), the rescue
+zip and the result files named in "Test tools". `/data/adb` holds nothing of the tests.
 
 Seen on the way and not looked into, because debug and release do not differ in them:
 
@@ -604,7 +640,7 @@ launch test, each app opened once:
 | Native Detector 7.7.0 | abnormal, one finding: "Detected Magisk", detail `/sdcard/TWRP` |
 | Zygisk Detector 1.7 | red, "Zygisk Found", prints the zygote pid |
 | Hunter 6.72 | green face while 7 items were still being checked, then "isn't responding": main process in state T, a zombie child `hunter_check_ha...`, no crash record |
-| Chunqiu Native Check 4.6.3 | not readable: an update dialog that cannot be closed covers it |
+| Chunqiu Native Check 4.6.3 | not readable: an update dialog that cannot be closed covers it (4.6.9 was installed later, see "Where to continue") |
 
 Afterwards, back on debug 38:
 
