@@ -1,11 +1,8 @@
 name: Build
 
 # Builds the flashable module (loader via NDK, zygiskd via cargo-ndk, zip via Gradle).
-# Runs on the maintainer's own Windows runner, with the tools kept in BUILD_CACHE (set in the
-# .env file of the runner folder) instead of being downloaded on every run. Pull requests stay
-# on GitHub-hosted runners: this repo is public, and a pull request must not run its code on
-# that PC. Logs of runs on that PC are deleted once the run ends (clean-logs.yml); the Gradle
-# output is kept on the PC instead, in BUILD_CACHE/logs.
+# Runs on GitHub's runners: this repo is public, so standard runners cost nothing. The steps
+# marked self-hosted below are skipped there.
 # Only changes to the module's own code start a build; docs and CI changes do not.
 
 on:
@@ -51,7 +48,7 @@ jobs:
     # After a force-push GitHub compares with an older commit, so the path list above can match
     # code that did not change. Such a push never builds by itself; start it by hand if needed.
     if: ${{ !(github.event.forced && github.ref_type == 'branch') }}
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Windows", "X64"]') }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
