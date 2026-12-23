@@ -1,6 +1,7 @@
 # Denylisted app exits on release builds only
 
-Started 2026-12-22, rewritten 2026-12-23 after a day of tests that did not find the cause.
+Started 2026-12-22. The cause was found on 2026-12-23 and the fix passed on the phone as a
+release build the same day. The fix is on a branch, not on `main` or `zn-api` yet.
 
 Rules for everything written about this bug, in this file, in logs, scripts and commits:
 
@@ -12,27 +13,54 @@ Rules for everything written about this bug, in this file, in logs, scripts and 
   `<APP>` with its uid, and one line with its version. Do not copy them, or lines from them,
   into a repo. `docs/dev/release-exit/results-summary.txt` holds the result lines only.
 
-## State on 2026-12-23: not fixed, cause not found
+## State on 2026-12-23, 12:20: cause found, fix tested, not merged
 
-What is certain:
+The cause: the JNI hook step of the loader leaves sixteen bytes of a method signature,
+`ring;Z[Ljava/lan`, in SIMD register v7 of zygote's main thread. Zygote carries them into the
+main stack of every app, and `<APP>` exits when they are there. A loader that logs overwrites
+v7 by accident after each hook, which is why the debug build was never caught. Detail in
+"The cause" further down.
+
+The fix: `clear_scratch_registers()` at the end of the `strdup` hook, right after the JNI
+hooks are installed (branch `fix/jni-hook-registers`, 649ab5b). As a whole release build
+(loader, daemon and ptracer) it keeps `<APP>` alive 6 of 6, the piece is gone from the stack,
+no loader line showed up in logcat during the launches, and Duck Detector says Clean.
+
+What is certain (the numbers are rows of the table below):
 
 1. `<APP>` exits on purpose when the loader (`libzygisk.so`) is a release build and runs
-   normally when it is a debug build. The daemon and the ptracer do not matter.
+   normally when it is a debug build. The daemon and the ptracer do not matter. (5)
 2. Of the two differences between those loaders, the compiler flags do not matter. Logging
    does: a loader built with release flags and logging on runs, one built with debug flags and
-   logging off dies.
+   logging off dies. (6)
 3. It is not the logging in the app process. A loader that writes every log line in the app
-   process but none in zygote dies. So what matters happens in zygote64, or in the
-   system_server child, before the app process exists.
-4. In zygote it is not a log line written later: neither one written right before the fork
-   nor the lines written while the loader is injected keep the app alive.
+   process but none in zygote dies. (7)
+4. A test loader with every zygote-side line on and a silent app process keeps `<APP>` alive,
+   3 of 3. So the cause is on the zygote side, and the test loader itself breaks nothing. (14)
+5. No log line is needed. The same test loader, writing none: with the argument and scratch
+   registers zeroed once right after the JNI hooks `<APP>` runs 6 of 6, without the zeroing
+   it dies 6 of 6. In both cases v7 held `ring;Z[Ljava/lan` when the hooks were done. (15, 16)
+6. That piece is in the main stack of zygote and of a fresh app on every boot where `<APP>`
+   dies (build 43 with boot switches 3, build 44 with 16, build 45 with 0) and on none where it
+   runs (debug 38, build 45 with 15, build 45 with 32, the fix build). (13 to 17)
+7. The fix works outside the test code: the release build of branch `fix/jni-hook-registers`
+   runs `<APP>` 6 of 6. (17)
 
-What is not known: which log lines matter (the ones zygote writes after injection, the ones in
-the system_server child, or a combination), and what they change that the app can see.
+Not done:
 
-The test phone is back on the original debug build 38 (checked by checksum of the running
-files, 2026-12-23 10:07). Nothing of the tests is left in `/data/adb`. The test code is on
-branch `loader-variants` (tip 0e2d802), not for merging. `main` has no test code.
+- The fix is not on `zn-api` and not on `main`. A push to `main` publishes Canary: the
+  owner's decision.
+- What the other detectors say is recorded under "Detectors on the fix build". Making Zygisk
+  Detector, Hunter and the rest green is the next piece of work, with Zygisk Next and ReZygisk
+  as the benchmark, which are clean in them.
+
+The test phone, 2026-12-23 12:16: it runs the original debug 38 again (checksums of the
+running files) and `/data/adb` holds nothing of the tests. See the end of "Where to continue"
+for the files left in `/sdcard/Download`. One setting was changed at the owner's request:
+BRENE's `config_hide_custom_recovery` is 1 now.
+
+The test code is on branch `loader-variants` (tip 84a28fe), not for merging. `main` has no
+test code and not the fix.
 
 ## The bug
 
@@ -68,14 +96,19 @@ checks the checksum of the running files first.
 | 10 | 12-23 | Build 43, the lines of the injection switched on at boot (25 lines written) | dies | Logging during injection alone does not help |
 | 11 | 12-23 | Build 43: SIMD registers of zygote's main thread recorded at fork; cleared in zygote before the fork; cleared in the child before the loader unmaps | no text in any register; dies in all | Not text left in SIMD registers |
 | 12 | 12-23 | Build 44: no log lines, 128 kB of unused stack zeroed in zygote right after the JNI hooks are installed | dies | Not stack leftovers of the JNI hook step |
+| 13 | 12-23 | Text in zygote's main stack on a boot with the original debug 38, against the silent boots of rows 11 and 12 | `ring;Z[Ljava/lan` is missing on debug, `/String;` is there on both | A logging loader removes that piece: a difference an app can read |
+| 14 | 12-23 | Build 45, every zygote-side and system_server line on at boot (15); app process silent, then with its lines | runs 3 of 3, then 3 of 3 | The missing control. The cause is on the zygote side |
+| 15 | 12-23 | Build 45, no log lines, argument and scratch registers zeroed once right after the JNI hooks (32) | runs 6 of 6 | The cause: what the JNI hook step leaves in the registers |
+| 16 | 12-23 | Build 45, no log lines and no zeroing (0): the negative control of row 15 | dies 6 of 6 | The zeroing alone decides, on the same binary |
+| 17 | 12-23 | Release build of branch `fix/jni-hook-registers` (40-649ab5b), all three files, no test code | runs 6 of 6 | The fix holds as a release build |
 
-Not tried yet, and the reason the cause is still open:
+Rows 11 and 12 were close and missed for one reason each. Row 11 looked at the registers when
+zygote forks an app and cleared them there: by then the piece has long been copied into the
+stack. Row 12 zeroed dead stack: the piece was still in v7 at that moment and reached the
+stack afterwards.
 
-- All zygote-side lines on at boot with a silent app process (boot switches 15). This is the
-  control that shows the test loader can keep `<APP>` alive at all. Without it, "the wrapper
-  itself breaks something" is not excluded.
-- Only the lines zygote writes after injection (switch 4), only the system_server child
-  (switch 8).
+Not tried: only the zygote lines after injection (4), only the system_server child (8), only
+the lines of the JNI hook step (64) or only the others (128). Row 15 made them unnecessary.
 
 ## How an app process is made on this phone
 
@@ -98,42 +131,38 @@ Needed to read the tests. Seen in the logs of variant A and the test builds:
 
 ## Where to continue
 
-In this order. Steps 1 and 2 need no new build.
+1. **Bring the fix to `zn-api` and `main`.** Cherry-pick 649ab5b (three files in
+   `loader/src/injector`). `main` has the code of build 34; its `strdup` hook is the same. A
+   push to `main` builds and publishes Canary, so ask the owner first.
+2. **The other detectors**, with Zygisk Next and ReZygisk as the benchmark. State on the fix
+   build is in "Detectors on the fix build". Known so far:
+   - Zygisk Detector prints the zygote pid: the `ptrace_message` left by the injection. The
+     older notes on branch `handoff` (`docs/dev/handoff.md`, "OPEN PROBLEM") describe the
+     method and what was tried; ReZygisk fixes it (70697be, 9810eb3, d856648 there).
+   - Hunter stops itself: after about 20 s its main process is in state T, with a zombie child
+     named `hunter_check_ha...`. That is what a child that attaches to its parent with ptrace
+     and dies before detaching leaves behind. Compare with debug 38 and with a boot without
+     Zygisk before deciding that Akar is the reason.
+   - Native Detector reports `/sdcard/TWRP`, a folder a recovery made. Not a Zygisk matter.
+   - Chunqiu 4.6.3 covers its result with an update dialog that cannot be closed.
+3. Optional, one boot without any Zygisk: `akar-zstack-v2.sh`, to see what a clean phone has at
+   the place of the piece. `/String;` is expected there, since it is there with and without
+   log lines.
 
-1. **Stack text on a debug boot** (no reboot if the phone runs debug 38): run
-   `sh akar-zstack-v2.sh D` and look for `ring;Z[Ljava/lan`. If it is there too, drop the
-   stack idea. If it is missing, find what writes it and when: that would be a difference
-   between a logging and a silent loader that apps can read.
-2. **The missing control**: install the loader of build 44 (`set TDD`), `boot 15`, reboot,
-   `wait TDD "0 1"`. Expected: `<APP>` runs with value 0.
-   - If it dies, the test loader differs from variant A in more than output. Rebuild
-     variant A (95682a8), test it again, then compare the two builds.
-   - If it runs, go on with `boot 4` and `boot 8` (a reboot each) to see whether zygote or
-     the system_server child matters.
-3. **Inside the phase that matters**: add switches to `akz_test.cpp`. For zygote: the lines of
-   the JNI hook step ("strdup", "replaced") apart from "pre forkSystemServer" and
-   "pre forkAndSpecialize".
-4. **Find what those lines change.** Ideas, none tested:
-   - Timing: the lines slow zygote's main thread by a few milliseconds while other ART
-     threads run. Replace the lines by a wait of the same length.
-   - The page of the ART methods the JNI hooks write to. ReZygisk treats that as a detection
-     point (commit e7a66f5, "dirtying ART method pages"). It is the same on release and debug
-     here, so it cannot explain the split alone.
-   - A stale `ptrace_message` from the injection, which ReZygisk clears. Branches
-     `ptrace-scrub-retry` and `fix/ptrace-scrub-revert` hold earlier work on it. Same on both
-     builds here, same caveat.
-5. **See what the protector reads** instead of guessing: the v9 capture below.
-6. A way to ship without knowing the cause, only if step 2 shows `<APP>` running: a release
-   loader that keeps its log lines in zygote and system_server and stays silent in app
-   processes. Apps cannot read those lines. This would be a workaround, not a fix.
+Left on the phone on purpose, delete when the work on this bug is closed:
+`/sdcard/Download/akarzygisk-zips` (the build 45 and the fix build release zips) and the result
+files named in "Test tools". `/data/adb` holds nothing of the tests.
 
-v9 capture, still open from 2026-12-22 (versioned script, output in `/sdcard/Download`):
+Seen on the way and not looked into, because debug and release do not differ in them:
 
-- lossless trace: accept the rounded buffer size, bigger buffer, narrow `set_event_pid` to
-  the app's own threads once its pid is known, filter noisy syscalls at the source;
-- print `lseek`/`pread64` offsets and list `mprotect` after the protector's code is mapped;
-- unfrozen captures at first sight and about 80 ms later of the app's full maps, full smaps,
-  thread names and fd link targets, then diff the content between builds.
+- `run_modules_pre` formats its boot-trace lines into a stack buffer in every app before
+  `boot_trace` checks whether the boot is over. The lines name the loaded modules.
+- The injection runs before zygote's `main` and also uses string routines. The stack listings
+  show nothing of it, but they only list text of six or more characters.
+- The arm, x86 and x86_64 parts of `clear_scratch_registers()` compile and have never run.
+
+The lossless syscall trace planned on 2026-12-22 (v9 capture) is not needed for this bug any
+more.
 
 Keep USB debugging the same on both builds during launch tests: many protectors check
 `adb_enabled`. It was off in every test of 2026-12-23.
@@ -154,21 +183,32 @@ Keep USB debugging the same on both builds during launch tests: many protectors 
   | 42 | 28930c5 | 51226076455 | boot switches, switch read by zygote in the fork hook |
   | 43 | 52670c5 | 51229174667 | SIMD register record and clear |
   | 44 | 0e2d802 | 51231242732 | stack scrub after the JNI hooks (`akz-k`) |
+| 45 | 84a28fe | 51245534901 | registers zeroed after the JNI hooks (`akz-r`), zygote lines split (`akz-zj`, `akz-zf`), registers with text after the hooks in the proof line |
+
+- **Branch `fix/jni-hook-registers`** (649ab5b): build 38 plus the CI workflows of `main` plus
+  the fix, no test code. Built by run 51250472533 the same way; its zips are named
+  `AkarZygisk-v0.1.0-40-649ab5b-*.zip`. The 40 is the commit count of that branch and has
+  nothing to do with build 40 of `loader-variants`.
 
 - **Scripts**, in `docs/dev/release-exit/scripts` and on the phone in `/sdcard/Download`.
   Each one says at its top what it changes. The newest of each kind:
-  - `akar-swap-v9.sh`: `prepare` (backup of the installed module, unpack the zips),
-    `set <L><D><P>` (R release 38, D debug 38, T test loader), `boot <0..31>`,
-    `wait TDD "0 1"` (waits for the unlock, then tests each value), `restore`, `clean`.
-    It expects the build 38 release and debug zips and the test zip in the folder named in
-    its `Z=` line, and the zip name of the test build in `prepare`. In the copies here that
-    folder is written as `/sdcard/Download/akarzygisk-zips`. The zips of the test builds were
-    deleted from the phone after the tests.
+  - `akar-swap-v11.sh`: `prepare <zip>` (backup of the installed module, which has to be the
+    original debug 38, and unpack the test zip named), `set <L><D><P>` (each D for debug 38
+    from the backup or T for the test zip, so `TDD` swaps the loader and `TTT` all three),
+    `boot <0..255>`, `wait TDD "0 1"` (waits for the unlock, then tests each value), `restore`,
+    `clean`. Only the test zip is needed, in `/sdcard/Download/akarzygisk-zips`. A loader
+    without the test code is tested without the check, and no `debug.akz` property is set for
+    it. The result file carries the build of the test loader in its name. v10 is the same
+    without `TTT` and without plain loaders. v9 is the last version that can also swap the
+    release 38 files; it needs the build 38 release and debug zips next to the test zip.
   - `akar-zstack-v2.sh <label>`: text in the main stack of zygote64 and of a fresh Calculator.
   - `akar-zygote-snap-v2.sh <label>`: fds, threads and mappings of zygote64 and a fresh app.
   - Older versions are kept because the results name them. v1 and v5 have known faults.
 - **Results**: `docs/dev/release-exit/results-summary.txt`, the result lines of every
-  `akar-swap` run. The full files are on the phone as `akar-swap-v<n>-<LDP>[-b<boot>].txt`.
+  `akar-swap` run. The full files are on the phone as `akar-swap-v<n>-<LDP>[-b<boot>].txt`,
+  from v10 on as `akar-swap-v<n>-<LDP>-<build>-b<boot>.txt`. The stack listings are
+  `akar-zstack-v2-<label>.txt` with the labels b3 (build 43), b16 (build 44), D (debug 38),
+  b45-0, b45-15, b45-32 and fix40.
 
 Things that cost time, so they do not again:
 
@@ -189,6 +229,19 @@ Things that cost time, so they do not again:
 - Settings does not start a new process when launched this way. Calculator does.
 - After a reboot the connector answers "Bad Gateway" for a while. Check what a call did
   before repeating it.
+- The call that reboots the phone itself comes back as "Bad Gateway" although the reboot
+  happened. Look at the uptime about 100 s later instead of sending it again.
+- The root shell of the connector has no `curl`. Termux's `curl` and `gh` run as root when
+  called by their full path; `gh` then needs `GH_TOKEN` taken from Termux's own `hosts.yml`
+  and a `HOME` and `GH_CONFIG_DIR` of its own, so that nothing in Termux's home changes owner.
+- The phone was reset by its watchdog once (2026-12-23 11:07, kernel log: CPU 0 stalled while
+  the connector's own process ran on it). It happened right when a command was sent that used
+  `su <Termux user> -c ...`. Whether that was the trigger is not known; the later runs called
+  the Termux tools as root instead and nothing happened.
+- Two rounds of a reboot and a launch test took the battery from 21 % to 9 %. Have the phone
+  on its charger.
+- A detector that Hide My Applist hides accessibility from cannot be read with `ui_dump`.
+  Take a screenshot; do not switch the hiding off, it changes what the detector sees.
 
 ## Working on the test phone
 
@@ -197,6 +250,8 @@ Things that cost time, so they do not again:
   original module back when a round of tests ends.
 - Write raw results to `/sdcard/Download` under versioned names.
 - Builds run on the self-hosted runner and start only on code changes or by hand.
+- Other sessions reboot the phone too, also into recovery. Before a round, ask the owner
+  whether one is in the middle of something, and check the uptime before trusting a boot.
 
 # Detail of each test
 
@@ -476,6 +531,95 @@ Read with `akar-zstack-v2.sh` (main-thread stack of zygote64 and of a fresh Calc
   loader zeroes 128 kB of stack below its own frame. `<APP>` dies 3 of 3, twice, and the two
   pieces are still in zygote's stack. So they are not written while the JNI hooks are
   installed, or not into memory that is unused at that moment.
+
+## The cause: a register left over from the JNI hook step, 2026-12-23
+
+What the loader does. When zygote calls `strdup("com.android.internal.os.ZygoteInit")`, the
+`strdup` hook installs the JNI hooks (`initialize_jni_hook`, `do_hook_zygote`). For each of
+the three `Zygote` natives it tries every known signature with `GetMethodID` and
+`GetStaticMethodID`; ART builds an exception message for each one that does not exist. The
+natives are tried in the order `nativeForkAndSpecialize`, `nativeSpecializeAppProcess`,
+`nativeForkSystemServer`. The last has short signatures, so a register that only long string
+copies use still holds a piece of a long signature of the second when the step ends.
+
+What was measured:
+
+- Build 45 keeps q0 to q31 as they are when the hook step ends. Without log lines (boot
+  switches 0 and 32) exactly one register holds text: `v7=[ring;Z[Ljava/lan]`. That is
+  `...String;Z[Ljava/lang/String;...` of the long signatures. With the zygote lines on (15) no
+  register holds text: the `replaced ...` line written after each hook goes through the same
+  string routines and leaves something else in v7.
+- `akar-zstack-v2.sh` lists the text in the main-thread stack of zygote and of a fresh
+  Calculator process. `ring;Z[Ljava/lan` sits 0x30 below an eight-byte `/String;` and about
+  0x260 below the strings `normal` and `arm64-v8a`, at the same place in both processes:
+
+  | Boot | `ring;Z[Ljava/lan` in the stack | `<APP>` |
+  |---|---|---|
+  | build 43, boot switches 3 | yes | dies |
+  | build 44, boot switches 16 | yes | dies |
+  | build 45, boot switches 0 | yes | dies 6 of 6 |
+  | debug 38 (zygote only, no app process was caught) | no | runs |
+  | build 45, boot switches 15 | no | runs 3 of 3 |
+  | build 45, boot switches 32 | no | runs 6 of 6 |
+  | fix build 40-649ab5b | no | runs 6 of 6 |
+
+  `/String;` is there on every one of these boots.
+
+What is concluded, not measured:
+
+- How v7 gets into the stack. Right after the hook, `AndroidRuntime::start` looks up
+  `ZygoteInit.main` and calls `env->CallStaticVoidMethod(...)`. That function is variadic, and
+  on arm64 a variadic function stores x1 to x7 and q0 to q7 in its register save area on
+  entry, whatever they hold. The frame never returns: `ZygoteInit.main` runs on top of it in
+  zygote and in every app. A sixteen-byte piece next to an eight-byte one, at one fixed place
+  near the top of the stack, fits that save area. The eight-byte `/String;` would then be
+  left from the lookup of `main` (`([Ljava/lang/String;)V`), which also runs on a phone
+  without Zygisk.
+- That the protector of `<APP>` looks for this piece. It was not watched doing it; reading
+  its own stack needs no system call, which is why the syscall traces of 2026-12-19 showed
+  nothing. The tests only show that `<APP>` dies when the piece is there and runs when it is
+  not, with everything else the same (rows 15 and 16).
+
+Why the earlier tries missed it: build 43 cleared the registers when zygote forks an app,
+long after the piece was copied into the stack, and found no text in them at that time.
+Build 44 zeroed unused stack right after the hook step, while the piece was still in v7.
+
+ReZygisk fixed the same leak in its commit baae3eb ("string leaked in NEON registers") by
+zeroing q0 to q7 and some scratch registers at the end of its `initialize_jni_hook`. The fix
+here does the same at the end of the `strdup` hook, for every scratch register of each ABI
+(`loader/src/injector/registers.cpp`).
+
+Raw output on the phone: `akar-swap-v10-TDD-45-84a28fe-b15.txt`, `-b32.txt`, `-b0.txt`,
+`akar-swap-v11-TTT-40-649ab5b-b0.txt`, and the stack listings named under "Test tools".
+
+## Detectors on the fix build, 2026-12-23
+
+Read on the boot with the release build 40-649ab5b (loader, daemon and ptracer), after the
+launch test, each app opened once:
+
+| Detector | Result |
+|---|---|
+| Duck Detector (2026.12.18 build) | Clean: 0 danger, 0 warning, 22 ready |
+| Luna 1.4.4.5 | Trust Phone, 8/8 |
+| Native Detector 7.7.0 | abnormal, one finding: "Detected Magisk", detail `/sdcard/TWRP` |
+| Zygisk Detector 1.7 | red, "Zygisk Found", prints the zygote pid |
+| Hunter 6.72 | green face while 7 items were still being checked, then "isn't responding": main process in state T, a zombie child `hunter_check_ha...`, no crash record |
+| Chunqiu Native Check 4.6.3 | not readable: an update dialog that cannot be closed covers it |
+
+Afterwards, back on debug 38:
+
+- The owner asked for BRENE's "hide custom recovery" (`config_hide_custom_recovery`, was 0) to
+  be switched on. It is on, and `/storage/emulated/0/TWRP` and `/data/recovery` were added as
+  hidden paths without a reboot. Native Detector then says "The Environment is normal". Not
+  read again on the fix build.
+- Hunter runs to the end on debug 38: 107 items, 1 high risk, 3 not evaluated (permissions it
+  was not given). Which item is the high risk was not looked up. So the stop on the fix build
+  is a difference between the two builds, seen once on each.
+
+Logcat on the fix build boot: none of the six launches showed a loader line (`zygisk-core`,
+`LSPlt`) in zygote or in the app, and one look at the main and system buffers after the test
+found no `zygisk-core`, `zygiskd`, `zygisk-ptrace` or `LSPlt` line. Those buffers only hold a
+few seconds on this phone, so the lines of the boot itself were not checked.
 
 ## Phone access
 

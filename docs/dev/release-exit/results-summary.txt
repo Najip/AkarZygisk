@@ -277,3 +277,88 @@ boot files  : 16   values of debug.akz.var to test: 0 0
 var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=16 e1=0 e2=0 z=0 late=0 mode=0 | akz regs with text at fork: 0
 var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=16 e1=0 e2=0 z=0 late=0 mode=0 | akz regs with text at fork: 0
 
+### akar-swap-v10-TDD-45-84a28fe-b15.txt
+===== Akar log-switch test v10, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; D=debug 38, T=test build 45-84a28fe) =====
+date        : Wed Dec 23 11:29:04 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so a2c1eddf79448d78b761270f4cbad17b112159348ee34e046449f9e600ca93eb
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+boot files  : 15   values of debug.akz.var to test: 0 1
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=15 e1=1 e2=24 z=9 late=0 mode=0 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 0
+===== var 0 launch 1: ALIVE after 8 s, same pid [loader lines: child 0, zygote 1] =====
+===== var 0 launch 2: ALIVE after 8 s, same pid [loader lines: child 0, zygote 1] =====
+===== var 0 launch 3: ALIVE after 8 s, same pid [loader lines: child 0, zygote 3] =====
+===== var 1 check: loader lines zygote=0 child=44 | akz boot=15 e1=1 e2=24 z=14 late=0 mode=1 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 0
+===== var 1 launch 1: NOT STARTED (no process start seen) [loader lines: child 0, zygote 1] =====
+===== var 1 launch 2: ALIVE after 8 s, same pid [loader lines: child 45, zygote 1] =====
+===== var 1 launch 3: ALIVE after 8 s, same pid [loader lines: child 45, zygote 1] =====
+===== var 1 launch 4: ALIVE after 8 s, same pid [loader lines: child 45, zygote 0] =====
+===== result TDD, build 45-84a28fe, boot switches 15 =====
+var 0: died 0, alive 3 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=15 e1=1 e2=24 z=9 late=0 mode=0 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 0
+var 1: died 0, alive 3 (of 4 launches) | check: loader lines zygote=0 child=44 | akz boot=15 e1=1 e2=24 z=14 late=0 mode=1 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 0
+
+### akar-swap-v10-TDD-45-84a28fe-b32.txt
+===== Akar log-switch test v10, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; D=debug 38, T=test build 45-84a28fe) =====
+date        : Wed Dec 23 11:40:15 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so a2c1eddf79448d78b761270f4cbad17b112159348ee34e046449f9e600ca93eb
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+boot files  : 32   values of debug.akz.var to test: 0 0
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=32 e1=0 e2=0 z=0 late=0 mode=0 r=1 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+===== var 0 launch 1: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=32 e1=0 e2=0 z=0 late=0 mode=0 r=1 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+===== var 0 launch 1: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== result TDD, build 45-84a28fe, boot switches 32 =====
+var 0: died 0, alive 3 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=32 e1=0 e2=0 z=0 late=0 mode=0 r=1 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+var 0: died 0, alive 3 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=32 e1=0 e2=0 z=0 late=0 mode=0 r=1 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+
+### akar-swap-v10-TDD-45-84a28fe-b0.txt
+===== Akar log-switch test v10, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; D=debug 38, T=test build 45-84a28fe) =====
+date        : Wed Dec 23 11:56:13 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so a2c1eddf79448d78b761270f4cbad17b112159348ee34e046449f9e600ca93eb
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+boot files  : 0   values of debug.akz.var to test: 0 0
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=0 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+===== var 0 launch 1: NOT STARTED (no process start seen) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 4: NOT STARTED (no process start seen) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 5: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=0 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== result TDD, build 45-84a28fe, boot switches 0 =====
+var 0: died 3, alive 0 (of 5 launches) | check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=0 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=0 r=0 | akz regs with text at fork: 0 | akz regs with text after hooks: 1 v7=[ring;Z[Ljava/lan]
+
+### akar-swap-v11-TTT-40-649ab5b-b0.txt
+===== Akar log-switch test v11, combination TTT (L=libzygisk.so D=zygiskd P=zygisk-ptrace; D=debug 38, T=test build 40-649ab5b) =====
+date        : Wed Dec 23 12:02:41 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so d4ffde7a23b5aadc93909cd7dbe28a64999c7699d2ba6d1178b4792ab2362ac5
+              zygiskd64    41270f2ba03cc2c760bf70e3963341cffad8db3321c51179a4f18a47c5f8c36d
+              ptrace64     a8a610f0639a2232ec798966bc513a7d45dc3e3dcad1ae1ab126257e223a4665
+adb_enabled : 0   dev options: 0
+boot files  : 0   values of debug.akz.var to test: 0 0
+===== var 0 launch 1: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 1: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: ALIVE after 8 s, same pid [loader lines: child 0, zygote 0] =====
+===== result TTT, build 40-649ab5b, boot switches 0 =====
+var 0: died 0, alive 3 (of 3 launches) | check: none, this loader has no test code
+var 0: died 0, alive 3 (of 3 launches) | check: none, this loader has no test code
+
