@@ -1,0 +1,279 @@
+### akar-swap-v1-DDD.txt
+===== Akar swap test v1, combination DDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:17:11 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so aeb93394f5ca08936213bba2322859850e8f77c1b0e2bab7bb18fd9212a91313
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== launch 1: ALIVE after 8 s, same pid =====
+===== launch 2: ALIVE after 8 s, same pid =====
+===== launch 3: NOT STARTED (no process start seen) =====
+===== result DDD: died 0 of 3, alive 2 of 3 =====
+
+### akar-swap-v2-DDD.txt
+===== Akar swap test v2, combination DDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:18:41 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so aeb93394f5ca08936213bba2322859850e8f77c1b0e2bab7bb18fd9212a91313
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== launch 1: ALIVE after 8 s, same pid =====
+===== launch 2: ALIVE after 8 s, same pid =====
+===== launch 3: ALIVE after 8 s, same pid =====
+===== result DDD: died 0, alive 3 (of 3 launches) =====
+
+### akar-swap-v3-RRR-run1.txt
+===== Akar swap test v3, combination RRR (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:25:50 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so 5a8fe5d9990d66519ca9c9005e753fa6c02f8b9383503a8f76a895f7ab3f7df0
+              zygiskd64    4ac89963651211b25a4284f60cb5b3c8705fb8c6a3ce99888f61b9fa5f0f6f53
+              ptrace64     9ae564d5961167f9b15aa76c8c27cac67f7b96af76021b962df217f3529fc209
+adb_enabled : cmd: Failure calling service settings: Failed transaction (2147483646)   dev options: cmd: Failure calling service settings: Failed transaction (2147483646)
+===== launch 1: DIED (am_crash x1) =====
+===== launch 2: DIED (am_crash x1) =====
+===== launch 3: NOT STARTED (no process start seen) =====
+===== launch 4: DIED (am_crash x1) =====
+===== result RRR: died 3, alive 0 (of 4 launches) =====
+
+### akar-swap-v3-RRR.txt
+===== Akar swap test v3, combination RRR (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:27:14 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so 5a8fe5d9990d66519ca9c9005e753fa6c02f8b9383503a8f76a895f7ab3f7df0
+              zygiskd64    4ac89963651211b25a4284f60cb5b3c8705fb8c6a3ce99888f61b9fa5f0f6f53
+              ptrace64     9ae564d5961167f9b15aa76c8c27cac67f7b96af76021b962df217f3529fc209
+adb_enabled : 0   dev options: 0
+===== launch 1: DIED (am_crash x1) =====
+===== launch 2: DIED (am_crash x1) =====
+===== launch 3: DIED (am_crash x1) =====
+===== result RRR: died 3, alive 0 (of 3 launches) =====
+
+### akar-swap-v3-DRR.txt
+===== Akar swap test v3, combination DRR (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:30:21 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so aeb93394f5ca08936213bba2322859850e8f77c1b0e2bab7bb18fd9212a91313
+              zygiskd64    4ac89963651211b25a4284f60cb5b3c8705fb8c6a3ce99888f61b9fa5f0f6f53
+              ptrace64     9ae564d5961167f9b15aa76c8c27cac67f7b96af76021b962df217f3529fc209
+adb_enabled : 0   dev options: 0
+===== launch 1: ALIVE after 8 s, same pid =====
+===== launch 2: ALIVE after 8 s, same pid =====
+===== launch 3: ALIVE after 8 s, same pid =====
+===== result DRR: died 0, alive 3 (of 3 launches) =====
+
+### akar-swap-v3-RDD.txt
+===== Akar swap test v3, combination RDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:34:01 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so 5a8fe5d9990d66519ca9c9005e753fa6c02f8b9383503a8f76a895f7ab3f7df0
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== launch 1: DIED (am_crash x1) =====
+===== launch 2: DIED (am_crash x1) =====
+===== launch 3: DIED (am_crash x1) =====
+===== result RDD: died 3, alive 0 (of 3 launches) =====
+
+### akar-swap-v3-DDD.txt
+===== Akar swap test v3, combination DDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:38:07 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so aeb93394f5ca08936213bba2322859850e8f77c1b0e2bab7bb18fd9212a91313
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== launch 1: ALIVE after 8 s, same pid =====
+===== launch 2: ALIVE after 8 s, same pid =====
+===== launch 3: ALIVE after 8 s, same pid =====
+===== result DDD: died 0, alive 3 (of 3 launches) =====
+
+### akar-swap-v4-ADD.txt
+===== Akar swap test v4, combination ADD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 07:59:15 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so daccb5d549cdfc3a88810d2ebf8f5f1b04ada97cc03d04a5a460ba30d8d4acd3
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== launch 1: ALIVE after 8 s, same pid =====
+===== launch 2: ALIVE after 8 s, same pid =====
+===== launch 3: ALIVE after 8 s, same pid =====
+===== result ADD: died 0, alive 3 (of 3 launches) =====
+
+### akar-swap-v4-BDD.txt
+===== Akar swap test v4, combination BDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug) =====
+date        : Wed Dec 23 08:03:51 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so 5d43174ccc897b7e938ca2ecb3ccc7dc4199aabbca9b5fdb444dc52afa9cfbf1
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== launch 1: DIED (am_crash x1) =====
+===== launch 2: DIED (am_crash x1) =====
+===== launch 3: DIED (am_crash x1) =====
+===== result BDD: died 3, alive 0 (of 3 launches) =====
+
+### akar-swap-v5-TDD.txt
+===== Akar log-switch test v5, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug T=test) =====
+date        : Wed Dec 23 08:32:32 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so b57dcc4f519bac2b7278a3aa15f59b14d221effc428da55692172f88b2aebe90
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== var 0 check: started= before-fork=0 child=0 akz mode=0 held=-1
+===== var 0 launch 1: NOT STARTED (no process start seen) =====
+===== var 0 launch 2: DIED (am_crash x1) =====
+
+### akar-swap-v6-TDD.txt
+===== Akar log-switch test v6, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug T=test) =====
+date        : Wed Dec 23 08:37:14 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so b57dcc4f519bac2b7278a3aa15f59b14d221effc428da55692172f88b2aebe90
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+===== var 0 check: log lines before-fork=0 child=0 | akz mode=0 held=-1
+===== var 0 launch 1: DIED (am_crash x1) =====
+===== var 0 launch 2: DIED (am_crash x1) =====
+===== var 0 launch 3: DIED (am_crash x1) =====
+===== var 1 check: log lines before-fork=0 child=45 | akz mode=1 held=-1
+===== var 1 launch 1: DIED (am_crash x1) =====
+===== var 1 launch 2: DIED (am_crash x1) =====
+===== var 1 launch 3: DIED (am_crash x1) =====
+===== var 2 check: log lines before-fork=0 child=0 | no-proof-line
+===== var 2 launch 1: DIED (am_crash x1) =====
+===== var 2 launch 2: DIED (am_crash x1) =====
+===== var 2 launch 3: DIED (am_crash x1) =====
+===== var 3 check: log lines before-fork=0 child=0 | no-proof-line
+===== var 3 launch 1: DIED (am_crash x1) =====
+===== var 3 launch 2: DIED (am_crash x1) =====
+===== var 3 launch 3: DIED (am_crash x1) =====
+===== var 4 check: log lines before-fork=0 child=0 | akz mode=4 held=-1
+===== var 4 launch 1: DIED (am_crash x1) =====
+===== var 4 launch 2: DIED (am_crash x1) =====
+===== var 4 launch 3: DIED (am_crash x1) =====
+===== var 5 check: log lines before-fork=0 child=0 | no-proof-line
+===== var 5 launch 1: DIED (am_crash x1) =====
+===== var 5 launch 2: DIED (am_crash x1) =====
+===== var 5 launch 3: DIED (am_crash x1) =====
+===== var 0 check: log lines before-fork=0 child=0 | no-proof-line
+===== var 0 launch 1: DIED (am_crash x1) =====
+===== var 0 launch 2: DIED (am_crash x1) =====
+===== var 0 launch 3: DIED (am_crash x1) =====
+===== result TDD =====
+var 0: died 3, alive 0 (of 3 launches) | check: log lines before-fork=0 child=0 | akz mode=0 held=-1
+var 1: died 3, alive 0 (of 3 launches) | check: log lines before-fork=0 child=45 | akz mode=1 held=-1
+var 2: died 3, alive 0 (of 3 launches) | check: log lines before-fork=0 child=0 | no-proof-line
+var 3: died 3, alive 0 (of 3 launches) | check: log lines before-fork=0 child=0 | no-proof-line
+var 4: died 3, alive 0 (of 3 launches) | check: log lines before-fork=0 child=0 | akz mode=4 held=-1
+var 5: died 3, alive 0 (of 3 launches) | check: log lines before-fork=0 child=0 | no-proof-line
+var 0: died 3, alive 0 (of 3 launches) | check: log lines before-fork=0 child=0 | no-proof-line
+
+### akar-swap-v7-TDD-b0.txt
+===== Akar log-switch test v7, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug T=test) =====
+date        : Wed Dec 23 09:22:12 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so a5b1c8d2b4a241524589397fe5b1be40a916a77ed343c8d060c9b57a51872973
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+boot files  : 0   values of debug.akz.var to test: 0 1 4 0 2 0 3
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=0 
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 1 check: loader lines zygote=0 child=45 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=1 
+===== var 1 launch 1: DIED (am_crash x1) [loader lines: child 45, zygote 0] =====
+===== var 1 launch 2: DIED (am_crash x1) [loader lines: child 45, zygote 0] =====
+===== var 1 launch 3: DIED (am_crash x1) [loader lines: child 45, zygote 0] =====
+===== var 4 check: loader lines zygote=1 child=0 | akz boot=0 e1=0 e2=0 z=0 late=2 mode=4 
+===== var 4 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 1] =====
+===== var 4 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 2] =====
+===== var 4 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 3] =====
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=9 mode=0 
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 2 check: loader lines zygote=1 child=0 | akz boot=0 e1=0 e2=0 z=0 late=10 mode=2 
+===== var 2 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 6] =====
+===== var 2 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 1] =====
+===== var 2 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 1] =====
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=20 mode=0 
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 3 check: loader lines zygote=1 child=45 | akz boot=0 e1=0 e2=0 z=0 late=21 mode=3 
+===== var 3 launch 1: DIED (am_crash x1) [loader lines: child 45, zygote 4] =====
+===== var 3 launch 2: DIED (am_crash x1) [loader lines: child 45, zygote 1] =====
+===== var 3 launch 3: DIED (am_crash x1) [loader lines: child 45, zygote 4] =====
+===== result TDD, boot switches 0 =====
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=0 
+var 1: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=45 | akz boot=0 e1=0 e2=0 z=0 late=0 mode=1 
+var 4: died 3, alive 0 (of 3 launches) | check: loader lines zygote=1 child=0 | akz boot=0 e1=0 e2=0 z=0 late=2 mode=4 
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=9 mode=0 
+var 2: died 3, alive 0 (of 3 launches) | check: loader lines zygote=1 child=0 | akz boot=0 e1=0 e2=0 z=0 late=10 mode=2 
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=0 e1=0 e2=0 z=0 late=20 mode=0 
+var 3: died 3, alive 0 (of 3 launches) | check: loader lines zygote=1 child=45 | akz boot=0 e1=0 e2=0 z=0 late=21 mode=3 
+
+### akar-swap-v8-TDD-b3.txt
+===== Akar log-switch test v8, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug T=test) =====
+date        : Wed Dec 23 09:40:59 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so 34594d4a6f009179f14639ba5cd1b0750dabd57b78c7062c78d19508e05f685c
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+boot files  : 3   values of debug.akz.var to test: 0 5 0 6 0
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=0 | akz regs with text at fork: 0
+===== var 0 launch 1: NOT STARTED (no process start seen) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 4: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 5 check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=5 | akz regs with text at fork: 0
+===== var 5 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 5 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 5 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=0 | akz regs with text at fork: 0
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 6 check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=6 | akz regs with text at fork: 0
+===== var 6 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 6 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 6 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=0 | akz regs with text at fork: 0
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== result TDD, boot switches 3 =====
+var 0: died 3, alive 0 (of 4 launches) | check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=0 | akz regs with text at fork: 0
+var 5: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=5 | akz regs with text at fork: 0
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=0 | akz regs with text at fork: 0
+var 6: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=6 | akz regs with text at fork: 0
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=3 e1=1 e2=24 z=0 late=0 mode=0 | akz regs with text at fork: 0
+
+### akar-swap-v9-TDD-b16.txt
+===== Akar log-switch test v9, combination TDD (L=libzygisk.so D=zygiskd P=zygisk-ptrace; R=release D=debug T=test) =====
+date        : Wed Dec 23 10:01:09 WIB 2026
+module      : version=v0.1.0 (38-e297c6c-debug)
+running     : libzygisk.so 6b63e2a9a3b9204b00616cd3e6d8c12b35ff42d9b312a05071b7983f06db2b3a
+              zygiskd64    4488259a8b6e5dcfe7a4d4db928f3704148dbad1d2b58b5c1491d2755d433133
+              ptrace64     53713daef15b1abe5341dd79260b6415ab13a1011ffda79303c0dc71c442335b
+adb_enabled : 0   dev options: 0
+boot files  : 16   values of debug.akz.var to test: 0 0
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=16 e1=0 e2=0 z=0 late=0 mode=0 | akz regs with text at fork: 0
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 check: loader lines zygote=0 child=0 | akz boot=16 e1=0 e2=0 z=0 late=0 mode=0 | akz regs with text at fork: 0
+===== var 0 launch 1: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 2: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== var 0 launch 3: DIED (am_crash x1) [loader lines: child 0, zygote 0] =====
+===== result TDD, boot switches 16 =====
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=16 e1=0 e2=0 z=0 late=0 mode=0 | akz regs with text at fork: 0
+var 0: died 3, alive 0 (of 3 launches) | check: loader lines zygote=0 child=0 | akz boot=16 e1=0 e2=0 z=0 late=0 mode=0 | akz regs with text at fork: 0
+
