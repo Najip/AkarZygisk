@@ -1,6 +1,17 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("loader")
 
+# TEST BRANCH ONLY, do not merge. Release and debug loaders differ in two ways: logging (NDEBUG)
+# and compiler flags. Swap the logging half so each can be tested on its own:
+#   the "release" zip carries variant A: release flags, logging on
+#   the "debug" zip carries variant B:   debug flags, logging off
+# add_compile_options lands after the build type's own -DNDEBUG on the command line, so -U wins.
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    add_compile_options(-DNDEBUG)
+else()
+    add_compile_options(-UNDEBUG)
+endif()
+
 find_package(cxx REQUIRED CONFIG)
 
 add_definitions(-DZKSU_VERSION=\"${ZKSU_VERSION}\")
