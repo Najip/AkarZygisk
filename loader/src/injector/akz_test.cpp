@@ -11,6 +11,11 @@
 //   akz-e2   the rest of entry(): hooking, LSPlt
 //   akz-z    zygote after entry(): JNI hooks, managed forks
 //   akz-s    the system_server child
+//   akz-k    no log lines, but zero the unused part of zygote's stack once the JNI hooks are
+//            installed. While they are installed ART builds an exception message for every
+//            method variant that does not exist, and pieces of the method signatures stay in
+//            stack memory that zygote's later frames only partly overwrite, so every app
+//            inherits them. A log call at that point happens to write over the same memory.
 // Files, not properties: an existence check leaves nothing behind in zygote.
 //
 // Launch switch, the debug.akz.var property, read in zygote before each fork. The child only
@@ -37,6 +42,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/system_properties.h>
 #include <time.h>
 #include <unistd.h>
@@ -47,7 +53,7 @@ extern "C" int __real___android_log_vprint(int prio, const char *tag, const char
 
 namespace {
     enum Phase { ENTRY_FIRST, ENTRY_REST, ZYGOTE, SERVER, CHILD };
-    enum { BOOT_E1 = 1, BOOT_E2 = 2, BOOT_Z = 4, BOOT_S = 8 };
+    enum { BOOT_E1 = 1, BOOT_E2 = 2, BOOT_Z = 4, BOOT_S = 8, BOOT_K = 16 };
 
     Phase phase = ENTRY_FIRST;
     int boot = 0;
@@ -95,6 +101,13 @@ namespace {
 #endif
     }
 
+    // Zero the stack below the caller. The frame of this function is that memory.
+    [[gnu::noinline]] void scrub_stack() {
+        char dead[128 * 1024];
+        memset(dead, 0, sizeof(dead));
+        __asm__ volatile("" : : "r"(dead) : "memory");
+    }
+
     int prop_int(const char *name) {
         char value[PROP_VALUE_MAX] = {};
         return __system_property_get(name, value) > 0 ? atoi(value) : 0;
@@ -138,6 +151,7 @@ namespace akz {
         if (access("/data/adb/akar-zygisk/akz-e2", F_OK) == 0) boot |= BOOT_E2;
         if (access("/data/adb/akar-zygisk/akz-z", F_OK) == 0) boot |= BOOT_Z;
         if (access("/data/adb/akar-zygisk/akz-s", F_OK) == 0) boot |= BOOT_S;
+        if (access("/data/adb/akar-zygisk/akz-k", F_OK) == 0) boot |= BOOT_K;
     }
 
     void entry_rest() {
@@ -146,6 +160,10 @@ namespace akz {
 
     void entry_done() {
         if (phase == ENTRY_FIRST || phase == ENTRY_REST) phase = ZYGOTE;
+    }
+
+    void after_jni_hook() {
+        if (phase == ZYGOTE && (boot & BOOT_K)) scrub_stack();
     }
 
     void pick() {
