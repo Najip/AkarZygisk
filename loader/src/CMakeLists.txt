@@ -1,14 +1,10 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("loader")
 
-# TEST BRANCH ONLY, do not merge. Release and debug loaders differ in two ways: logging (NDEBUG)
-# and compiler flags. Swap the logging half so each can be tested on its own:
-#   the "release" zip carries variant A: release flags, logging on
-#   the "debug" zip carries variant B:   debug flags, logging off
+# TEST BRANCH ONLY, do not merge. The release loader keeps its log calls here; what they do is
+# picked at run time (injector/akz_test.cpp).
 # add_compile_options lands after the build type's own -DNDEBUG on the command line, so -U wins.
-if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-    add_compile_options(-DNDEBUG)
-else()
+if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_compile_options(-UNDEBUG)
 endif()
 
@@ -25,6 +21,7 @@ aux_source_directory(injector INJECTOR_SRC_LIST)
 add_library(zygisk SHARED ${INJECTOR_SRC_LIST})
 target_include_directories(zygisk PRIVATE include)
 target_link_libraries(zygisk cxx::cxx log common lsplt_static phmap csoloader)
+target_link_options(zygisk PRIVATE "-Wl,--wrap=__android_log_print" "-Wl,--wrap=__android_log_vprint")
 
 aux_source_directory(ptracer PTRACER_SRC_LIST)
 add_executable(libzygisk_ptrace.so ${PTRACER_SRC_LIST})

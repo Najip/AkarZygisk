@@ -26,6 +26,7 @@
 #include "anon_mem.hpp"
 #include <sys/system_properties.h>
 #include "akar_cso.h"
+#include "akz_test.hpp"
 
 using namespace std;
 
@@ -625,6 +626,7 @@ void ZygiskContext::run_modules_post() {
 
 /* Zygisksu changed: Load module fds */
 void ZygiskContext::app_specialize_pre() {
+    akz::enter_child();
     flags[APP_SPECIALIZE] = true;
     info_flags = zygiskd::GetProcessFlags(g_ctx->args.app->uid);
     // Akar's own denylist unmount: only for hidden apps, and only when the daemon says no other
@@ -638,11 +640,15 @@ void ZygiskContext::app_specialize_pre() {
     } else {
         run_modules_pre();
     }
+
+    int held = akz::child_done();
+    if (held >= 0 && held < MAX_FD_SIZE) allowed_fds[held] = false;
 }
 
 
 void ZygiskContext::app_specialize_post() {
     run_modules_post();
+    akz::proof();
 
     // Cleanups
     env->ReleaseStringUTFChars(args.app->nice_name, process);
@@ -662,6 +668,7 @@ bool ZygiskContext::exempt_fd(int fd) {
 // -----------------------------------------------------------------
 
 void ZygiskContext::nativeSpecializeAppProcess_pre() {
+    akz::pick();
     process = env->GetStringUTFChars(args.app->nice_name, nullptr);
     LOGV("pre  specialize [%s]\n", process);
     // App specialize does not check FD
@@ -698,6 +705,8 @@ void ZygiskContext::nativeForkSystemServer_post() {
 }
 
 void ZygiskContext::nativeForkAndSpecialize_pre() {
+    akz::pick();
+    akz::before_fork();
     process = env->GetStringUTFChars(args.app->nice_name, nullptr);
     LOGV("pre  forkAndSpecialize [%s]\n", process);
 
@@ -710,6 +719,8 @@ void ZygiskContext::nativeForkAndSpecialize_pre() {
     fork_pre();
     if (pid == 0) {
         app_specialize_pre();
+    } else {
+        akz::parent_done();
     }
     sanitize_fds();
 }
