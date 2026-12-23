@@ -204,23 +204,56 @@ build. Only the loader was swapped; daemon and ptracer were debug 38. A reboot b
   `if (false)`), LOGD/LOGV in `remoteloader/logging.h`, one `PLOGE` in `unmount.cpp`, and
   LOGD/LOGV in LSPlt. There is no plain `assert()`, and no log argument in the injector,
   common or remoteloader code has a side effect. So the cause is what the log calls
-  themselves do in the process. Candidates, none tested: the logd socket liblog opens, the
-  fd numbers that shift with it (see "Differences between builds"), or the time spent.
+  themselves do. The candidates inside the app process (the logd socket liblog opens, the
+  fd numbers that shift with it, the time spent) were tested next and are out, see below.
 - Release logging was switched off in 7d71949 (build 33) to stop crashes after build 26. The
   next commit found LTO miscompiling the loader, so the silencing may not have been needed.
 - Raw output: `/sdcard/Download/akar-swap-v4-<LDP>.txt` (L is A or B) and `akar-swap-v4.sh`.
   The phone is back on the original debug 38, checked by checksum of the running files.
 
+## Log switches 2026-12-23: logging in the app process is not it
+
+Build 41-31757b1 of branch `loader-variants`: variant A plus a wrapper around every log call
+of `libzygisk.so` (`loader/src/injector/akz_test.cpp`). The property `debug.akz.var` is read
+at each specialization and decides what the calls do from then on. Before the first read,
+that is in zygote from injection on and in system_server, the calls stay silent. Loader only,
+daemon and ptracer debug 38, one boot, three launches per value.
+
+| `debug.akz.var` | Meaning | `<APP>` |
+|---|---|---|
+| 0 | silent | dies 3 of 3 (and 3 of 3 again at the end) |
+| 1 | all log lines | dies 3 of 3 |
+| 3 | log lines in the child only | dies 3 of 3 |
+| 5 | silent, 100 ms wait in the child | dies 3 of 3 |
+| 2, 4 | lines before fork only; a low fd held across fork | die, but tested nothing (below) |
+
+- With 1 and 3 the app's own pid carried dozens of loader and LSPlt lines per launch, the same
+  kind debug writes, and it still died. So neither the log lines in the app process, nor the
+  logd socket and fd numbers there, nor the time they take keep the app alive.
+- Variant A runs and this build with everything on dies. They differ only in the log calls
+  this build keeps silent: in zygote at injection (`entry()`, `hook_functions()`, LSPlt), in
+  zygote when the JNI methods are replaced, and in the system_server child. That is where
+  the cause has to be, unless the wrapper itself matters. Not tested yet.
+- `<APP>` and other apps come up through `nativeSpecializeAppProcess` ("pre specialize"): the
+  process was forked by zygote earlier, although `dalvik.vm.usap_pool_enabled` is false. The
+  switch for 2 and 4 sits in `nativeForkAndSpecialize`, so those two values did nothing.
+- Picture of zygote64 and of a fresh Calculator process on this boot against a boot with
+  debug 38 (`akar-zygote-snap-v2-T.txt` and `-D.txt`): same fd targets (96 in zygote), same
+  mapping names (one font file shows as deleted on the test boot), no loader mapping in the
+  app, and in the app no mapping that starts with an ELF, dex or zip header away from a file
+  start. Otherwise only the linker's random gaps between libraries differ.
+- Raw output: `/sdcard/Download/akar-swap-v6-TDD.txt`. `akar-swap-v5-TDD.txt` is a cut-off
+  first run: the phone was locked again seconds after the unlock. v6 waits while it is locked.
+
 ## Next steps
 
 Do this first, then step 1 only if it is still needed. Steps 2 and 3 are done.
 
-- **Runtime switches**: one test build of the release loader whose child picks its log
-  behaviour from a property read before specialization, so one reboot covers every case:
-  (0) silent, expected to die; (1) all log lines, expected to run; (2) silent except one
-  log call, which opens the logd socket; (3) silent with `/dev/null` held on the low fd;
-  (4) silent with a delay as long as the logging takes. If (1) also dies, the logging that
-  matters is the one in zygote.
+- **Boot switches**: the same wrapper with a second switch read at injection (a `persist.`
+  property), one bit each for: log lines in zygote during `entry()`, in zygote afterwards,
+  in the system_server child. First boot with all three on and `debug.akz.var` 0. If the app
+  runs, logging before the app process exists is the cause: then turn the bits off one by one
+  (a reboot each). If it still dies, repeat variant A to see whether the wrapper is the reason.
 
 1. **v9 capture** (versioned script, output in `/sdcard/Download`):
    - lossless trace: accept the rounded buffer size, bigger buffer, narrow
