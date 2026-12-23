@@ -21,12 +21,21 @@
 //   3  2 and 1 together
 //   4  zygote writes one line in the __android_log_close hook (liblog closes its socket again
 //      before the fork), child silent
+//   5  zygote clears the SIMD registers right before fork(), child silent
+//   6  the child clears the SIMD registers right before it unmaps the loader, child silent
+// 5 and 6 test one suspect: text that string routines leave in SIMD registers of zygote's main
+// thread (ART builds exception messages while the JNI hooks are installed) and that every app
+// inherits through fork. ReZygisk clears registers after its JNI hooks for this reason.
+// The registers as they were when zygote entered fork() are kept, and the proof line of the
+// child lists those that hold text.
 // A value other than 0 only counts while the uptime in seconds is below debug.akz.until, so a
 // forgotten or crashing setting ends by itself.
 #include "akz_test.hpp"
 
 #include <android/log.h>
 #include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <sys/system_properties.h>
 #include <time.h>
@@ -46,6 +55,45 @@ namespace {
     bool want_proof = false;
     // lines that reached logd in zygote, by phase; a child inherits the counts for its proof line
     int n_e1 = 0, n_e2 = 0, n_z = 0, n_late = 0;
+
+    uint8_t regs_at_fork[32 * 16];
+
+    // Copy q0..q31 to buf. Must run before anything else in the fork hook touches them.
+    [[gnu::noinline]] void save_regs(uint8_t *buf) {
+#ifdef __aarch64__
+        __asm__ volatile(
+            "stp q0, q1, [%0, #0]\n"    "stp q2, q3, [%0, #32]\n"
+            "stp q4, q5, [%0, #64]\n"   "stp q6, q7, [%0, #96]\n"
+            "stp q8, q9, [%0, #128]\n"  "stp q10, q11, [%0, #160]\n"
+            "stp q12, q13, [%0, #192]\n" "stp q14, q15, [%0, #224]\n"
+            "stp q16, q17, [%0, #256]\n" "stp q18, q19, [%0, #288]\n"
+            "stp q20, q21, [%0, #320]\n" "stp q22, q23, [%0, #352]\n"
+            "stp q24, q25, [%0, #384]\n" "stp q26, q27, [%0, #416]\n"
+            "stp q28, q29, [%0, #448]\n" "stp q30, q31, [%0, #480]\n"
+            : : "r"(buf) : "memory");
+#else
+        (void) buf;
+#endif
+    }
+
+    // Zero every SIMD register a function is allowed to change: v0-v7 and v16-v31 whole, and
+    // the upper halves of v8-v15 (their lower halves belong to the caller).
+    [[gnu::noinline]] void clear_regs() {
+#ifdef __aarch64__
+        __asm__ volatile(
+            "movi v0.16b, #0\n"  "movi v1.16b, #0\n"  "movi v2.16b, #0\n"  "movi v3.16b, #0\n"
+            "movi v4.16b, #0\n"  "movi v5.16b, #0\n"  "movi v6.16b, #0\n"  "movi v7.16b, #0\n"
+            "movi v16.16b, #0\n" "movi v17.16b, #0\n" "movi v18.16b, #0\n" "movi v19.16b, #0\n"
+            "movi v20.16b, #0\n" "movi v21.16b, #0\n" "movi v22.16b, #0\n" "movi v23.16b, #0\n"
+            "movi v24.16b, #0\n" "movi v25.16b, #0\n" "movi v26.16b, #0\n" "movi v27.16b, #0\n"
+            "movi v28.16b, #0\n" "movi v29.16b, #0\n" "movi v30.16b, #0\n" "movi v31.16b, #0\n"
+            "mov v8.d[1], xzr\n"  "mov v9.d[1], xzr\n"  "mov v10.d[1], xzr\n" "mov v11.d[1], xzr\n"
+            "mov v12.d[1], xzr\n" "mov v13.d[1], xzr\n" "mov v14.d[1], xzr\n" "mov v15.d[1], xzr\n"
+            : : : "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7",
+                  "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23",
+                  "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
+#endif
+    }
 
     int prop_int(const char *name) {
         char value[PROP_VALUE_MAX] = {};
@@ -120,12 +168,19 @@ namespace akz {
         }
     }
 
-    void before_fork() {
+    void at_fork() {
         if (phase != ZYGOTE) return;
+        save_regs(regs_at_fork);
+        pick();
         if (mode == 2 || mode == 3) {
             n_late++;
             say(ANDROID_LOG_VERBOSE, LOG_TAG, "akz line in zygote, before fork");
         }
+        if (mode == 5) clear_regs();
+    }
+
+    void before_unmap() {
+        if (phase == CHILD && mode == 6) clear_regs();
     }
 
     void enter_child() {
@@ -140,6 +195,25 @@ namespace akz {
         if (phase == CHILD && want_proof) {
             say(ANDROID_LOG_INFO, "zygisk-akz", "akz boot=%d e1=%d e2=%d z=%d late=%d mode=%d",
                 boot, n_e1, n_e2, n_z, n_late, mode);
+            // registers of zygote's main thread at fork that hold 6 or more text bytes in a row
+            char out[900];
+            size_t len = 0;
+            int listed = 0;
+            for (int r = 0; r < 32; r++) {
+                const uint8_t *q = regs_at_fork + r * 16;
+                int run = 0, best = 0;
+                for (int i = 0; i < 16; i++) {
+                    run = (q[i] >= 0x20 && q[i] < 0x7f) ? run + 1 : 0;
+                    if (run > best) best = run;
+                }
+                if (best < 6 || len > sizeof(out) - 32) continue;
+                len += snprintf(out + len, sizeof(out) - len, " v%d=[", r);
+                for (int i = 0; i < 16; i++) out[len++] = (q[i] >= 0x20 && q[i] < 0x7f) ? (char) q[i] : '.';
+                out[len++] = ']';
+                listed++;
+            }
+            out[len] = 0;
+            say(ANDROID_LOG_INFO, "zygisk-akz", "akz regs with text at fork: %d%s", listed, out);
         }
     }
 }

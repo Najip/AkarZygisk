@@ -142,8 +142,7 @@ ret new_##func(__VA_ARGS__)
 DCL_HOOK_FUNC(int, fork) {
     if (g_ctx && g_ctx->pid >= 0) return g_ctx->pid;
     // akz test: this is the fork of an ordinary app start, outside any Zygisk context
-    akz::pick();
-    akz::before_fork();
+    akz::at_fork();
     int pid = old_fork();
     if (pid == 0) akz::enter_child();
     return pid;
@@ -211,6 +210,7 @@ DCL_HOOK_FUNC(int, pthread_attr_setstacksize, void *target, size_t stacksize) {
     LOGV("pthread_attr_setstacksize\n");
     if (should_unmap_zygisk && g_self_start != nullptr && g_self_size != 0) {
         unhook_functions();
+        akz::before_unmap();
         [[clang::musttail]] return munmap(g_self_start, g_self_size);
     }
 
