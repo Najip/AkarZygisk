@@ -4,6 +4,7 @@
 #include "zygisk.hpp"
 #include "module.hpp"
 #include "zn_loader.hpp"
+#include "akz_test.hpp"
 
 using namespace std;
 
@@ -17,13 +18,16 @@ size_t g_self_size = 0;
 
 extern "C" [[gnu::visibility("default")]]
 void entry(void* addr, size_t size) {
+    akz::boot_init();
     LOGI("Zygisk library injected, version %s", ZKSU_VERSION);
+    akz::entry_rest();
     g_self_start = addr;
     g_self_size = size;
     zygiskd::Init("/data/adb/akar-zygisk-tmp");
 
     if (!zygiskd::PingHeartbeat()) {
         LOGE("Zygisk daemon is not running");
+        akz::entry_done();
         return;
     }
 
@@ -41,4 +45,5 @@ void entry(void* addr, size_t size) {
     // They stay resident and are inherited by forked apps. Non-zygote and HYOS
     // targets come in later milestones.
     zn::loadAllModules();
+    akz::entry_done();
 }

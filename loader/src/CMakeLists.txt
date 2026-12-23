@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("loader")
 
-# TEST BRANCH ONLY, do not merge. The release loader keeps its log calls here; what they do is
-# picked at run time (injector/akz_test.cpp).
+# TEST BRANCH ONLY, do not merge. The release loader keeps its log calls here; which of them
+# reach logd is picked at boot and per launch (injector/akz_test.cpp).
 # add_compile_options lands after the build type's own -DNDEBUG on the command line, so -U wins.
 if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_compile_options(-UNDEBUG)

@@ -140,7 +140,13 @@ ret new_##func(__VA_ARGS__)
 
 // Skip actual fork and return cached result if applicable
 DCL_HOOK_FUNC(int, fork) {
-    return (g_ctx && g_ctx->pid >= 0) ? g_ctx->pid : old_fork();
+    if (g_ctx && g_ctx->pid >= 0) return g_ctx->pid;
+    // akz test: this is the fork of an ordinary app start, outside any Zygisk context
+    akz::pick();
+    akz::before_fork();
+    int pid = old_fork();
+    if (pid == 0) akz::enter_child();
+    return pid;
 }
 
 // Unmount stuffs in the process's private mount namespace
@@ -170,6 +176,7 @@ DCL_HOOK_FUNC(int, unshare, int flags) {
 // Close logd_fd if necessary to prevent crashing
 // For more info, check comments in zygisk_log_write
 DCL_HOOK_FUNC(void, android_log_close) {
+    akz::at_log_close();
     if (g_ctx == nullptr) {
         // Happens during un-managed fork like nativeForkApp, nativeForkUsap
         logging::setfd(-1);
@@ -640,9 +647,6 @@ void ZygiskContext::app_specialize_pre() {
     } else {
         run_modules_pre();
     }
-
-    int held = akz::child_done();
-    if (held >= 0 && held < MAX_FD_SIZE) allowed_fds[held] = false;
 }
 
 
@@ -668,7 +672,6 @@ bool ZygiskContext::exempt_fd(int fd) {
 // -----------------------------------------------------------------
 
 void ZygiskContext::nativeSpecializeAppProcess_pre() {
-    akz::pick();
     process = env->GetStringUTFChars(args.app->nice_name, nullptr);
     LOGV("pre  specialize [%s]\n", process);
     // App specialize does not check FD
@@ -690,6 +693,7 @@ void ZygiskContext::nativeForkSystemServer_pre() {
     if (pid != 0)
         return;
 
+    akz::enter_server();
     run_modules_pre();
     zygiskd::SystemServerStarted();
 
@@ -706,7 +710,6 @@ void ZygiskContext::nativeForkSystemServer_post() {
 
 void ZygiskContext::nativeForkAndSpecialize_pre() {
     akz::pick();
-    akz::before_fork();
     process = env->GetStringUTFChars(args.app->nice_name, nullptr);
     LOGV("pre  forkAndSpecialize [%s]\n", process);
 
@@ -719,8 +722,6 @@ void ZygiskContext::nativeForkAndSpecialize_pre() {
     fork_pre();
     if (pid == 0) {
         app_specialize_pre();
-    } else {
-        akz::parent_done();
     }
     sanitize_fds();
 }

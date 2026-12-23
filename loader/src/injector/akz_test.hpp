@@ -2,10 +2,13 @@
 #pragma once
 
 namespace akz {
-    void pick();         // zygote, at the start of each fork: read debug.akz.var
-    void before_fork();  // mode 4: take a low fd
-    void parent_done();  // mode 4: give it back in zygote
-    void enter_child();  // from here on, log calls count as child-side
-    int child_done();    // mode 5: wait; mode 4: close the held fd and return it, else -1
-    void proof();        // one line after specialization, only when debug.akz.proof is 1
+    void boot_init();      // entry(), before the first log call: read the boot switches
+    void entry_rest();     // entry(), after the first log call
+    void entry_done();     // entry() is about to return
+    void at_log_close();   // zygote, in the __android_log_close hook
+    void pick();           // zygote, before a fork: read debug.akz.var
+    void before_fork();    // zygote, right before fork()
+    void enter_child();    // app child: log calls now follow the mode picked in zygote
+    void enter_server();   // system_server child
+    void proof();          // child, after specialization: one line, only if debug.akz.proof is 1
 }
