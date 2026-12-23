@@ -1,26 +1,42 @@
 name: Build
 
 # Builds the flashable module (loader via NDK, zygiskd via cargo-ndk, zip via Gradle).
-# Public repo: GitHub-hosted runners (their minutes are free for public repos, so no billing
-# and no self-hosted runner needed). Build tools are cached. Docs-only pushes do not build.
+# Runs on the maintainer's own Windows runner, with the tools kept in BUILD_CACHE (set in the
+# .env file of the runner folder) instead of being downloaded on every run. Pull requests stay
+# on GitHub-hosted runners: this repo is public, and a pull request must not run its code on
+# that PC. Logs of runs on that PC are deleted once the run ends (clean-logs.yml); the Gradle
+# output is kept on the PC instead, in BUILD_CACHE/logs.
+# Only changes to the module's own code start a build; docs and CI changes do not.
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - 'LICENSE'
-      - 'module/update.json'
-      - '.github/ISSUE_TEMPLATE/**'
+    paths:
+      - 'loader/**'
+      - 'module/**'
+      - 'zygiskd/**'
+      - 'zygisk_next_api.h'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - '.gitmodules'
+      - '!**/*.md'
+      - '!module/update.json'
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - 'LICENSE'
-      - 'module/update.json'
-      - '.github/ISSUE_TEMPLATE/**'
+    paths:
+      - 'loader/**'
+      - 'module/**'
+      - 'zygiskd/**'
+      - 'zygisk_next_api.h'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - '.gitmodules'
+      - '!**/*.md'
+      - '!module/update.json'
   workflow_dispatch:
 
 permissions:
@@ -32,8 +48,21 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # After a force-push GitHub compares with an older commit, so the path list above can match
+    # code that did not change. Such a push never builds by itself; start it by hand if needed.
+    if: ${{ !(github.event.forced && github.ref_type == 'branch') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Windows", "X64"]') }}
+    defaults:
+      run:
+        shell: bash
     steps:
+      # On Windows "bash" is WSL's unless Git's comes first on PATH.
+      - name: Put Git Bash first (self-hosted)
+        if: runner.environment == 'self-hosted'
+        shell: cmd
+        run: |
+          >>"%GITHUB_PATH%" echo C:\Program Files\Git\bin
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -46,13 +75,42 @@ jobs:
             node --check "$f"
           done
 
+      - name: Use the tools kept on this PC (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          # BUILD_CACHE holds android-sdk, rustup, cargo, gradle and logs.
+          [ -n "${BUILD_CACHE:-}" ] || { echo "::error::BUILD_CACHE is not set. Add it to the .env file of the runner folder and restart the runner."; exit 1; }
+          cache="$(cygpath -u "$BUILD_CACHE")"
+          ndk="$cache/android-sdk/ndk/27.2.12479018"
+          rust="$cache/rustup/toolchains/stable-x86_64-pc-windows-msvc/bin"
+          jdk="$(ls -d "/c/Program Files/Microsoft/jdk-21"*/ 2>/dev/null | sort -V | tail -1 || true)"
+          for f in "$ndk/source.properties" "$cache/android-sdk/platforms/android-36/android.jar" \
+                   "$cache/android-sdk/build-tools/36.0.0" "$cache/android-sdk/cmake/3.22.1/bin/cmake.exe" \
+                   "$rust/cargo.exe" "$cache/cargo/bin/cargo-ndk.exe" "${jdk}bin/java.exe"; do
+            [ -e "$f" ] || { echo "::error::Missing build tool: $(basename "$f"). Run setup-akar-build-tools.ps1 on the runner PC, then start this run again."; exit 1; }
+          done
+          mkdir -p "$cache/gradle"
+          {
+            echo "ANDROID_HOME=$(cygpath -w "$cache/android-sdk")"
+            echo "ANDROID_SDK_ROOT=$(cygpath -w "$cache/android-sdk")"
+            echo "ANDROID_NDK_HOME=$(cygpath -w "$ndk")"
+            echo "RUSTUP_HOME=$(cygpath -w "$cache/rustup")"
+            echo "CARGO_HOME=$(cygpath -w "$cache/cargo")"
+            echo "GRADLE_USER_HOME=$(cygpath -w "$cache/gradle")"
+            echo "JAVA_HOME=$(cygpath -w "${jdk%/}")"
+            echo "GRADLE_OPTS=-Dorg.gradle.daemon=false"
+          } >> "$GITHUB_ENV"
+          { cygpath -w "$cache/cargo/bin"; cygpath -w "$rust"; cygpath -w "${jdk}bin"; } >> "$GITHUB_PATH"
+
       - name: Set up JDK 21
+        if: runner.environment == 'github-hosted'
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Install Android SDK packages
+        if: runner.environment == 'github-hosted'
         run: |
           # ubuntu-latest ships the SDK; sdkmanager is not on PATH, so call it by its path.
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -62,25 +120,41 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Set up Rust
+        if: runner.environment == 'github-hosted'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
 
       - name: Cache Rust build
+        if: runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: zygiskd
 
       - name: Install cargo-ndk
+        if: runner.environment == 'github-hosted'
         uses: baptiste0928/cargo-install@v3
         with:
           crate: cargo-ndk
 
       - name: Set up Gradle
+        if: runner.environment == 'github-hosted'
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build release and debug
-        run: ./gradlew zipRelease zipDebug
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" != "self-hosted" ]; then
+            ./gradlew zipRelease zipDebug
+            exit
+          fi
+          # Annotations outlive the deleted log, so only the file name is printed.
+          logs="$(cygpath -u "$BUILD_CACHE")/logs"
+          log="akz-build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log"
+          mkdir -p "$logs"
+          rc=0
+          ./gradlew zipRelease zipDebug --console=plain >"$logs/$log" 2>&1 || rc=$?
+          [ "$rc" = 0 ] || { echo "::error::Gradle failed. The full log is on the runner PC: $log"; exit "$rc"; }
+          echo "Gradle finished. Log on the runner PC: $log"
 
       - name: Collect zips
         id: zips
@@ -92,6 +166,16 @@ jobs:
           echo "release=$rel" >> "$GITHUB_OUTPUT"
           echo "debug=$dbg" >> "$GITHUB_OUTPUT"
           ls -la out/
+
+      - name: Check the zips for details of this PC (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          : "${COMPUTERNAME:?}" "${USERNAME:?}"
+          for z in out/*.zip; do
+            unzip -tq "$z" >/dev/null
+            n="$(unzip -p "$z" | grep -aciF -e "$COMPUTERNAME" -e "Users\\$USERNAME" -e "Users/$USERNAME" || true)"
+            [ "$n" = 0 ] || { echo "::error::$(basename "$z") contains the name of the runner PC or its user. Nothing was published."; exit 1; }
+          done
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

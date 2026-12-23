@@ -1,0 +1,33 @@
+name: Clean logs
+
+# A run on the self-hosted PC prints details of that PC in its log, and this repo is public.
+# GitHub only allows deleting a log after its run has ended, so this runs right after Build,
+# on a GitHub-hosted runner. Pull request builds never run on the PC and keep their logs.
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  clean:
+    if: github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.conclusion != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the log of the finished build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          for try in 1 2 3 4 5; do
+            if gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/logs"; then
+              echo "Log of run $RUN_ID deleted."
+              exit 0
+            fi
+            sleep $((try * 5))
+          done
+          echo "::error::The log of run $RUN_ID could not be deleted. Delete it by hand: open the run, then the menu at the top right, Delete all logs."
+          exit 1
